@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<title>썸답장</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+<header class="app-header">
+  <h1>썸답장 <span class="version">v1</span></h1>
+  <button id="settingsToggle" type="button" class="ghost-btn" aria-expanded="false">API 설정</button>
+</header>
+
+<main>
+  <section id="settingsPanel" class="panel" hidden>
+    <h2>API 설정</h2>
+    <div class="field">
+      <span class="field-label">제공자</span>
+      <div class="chips" data-group="provider">
+        <button type="button" class="chip" data-value="claude">Claude</button>
+        <button type="button" class="chip" data-value="openai">OpenAI</button>
+        <button type="button" class="chip" data-value="custom">커스텀</button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="field-label">API 키</span>
+      <input id="apiKeyInput" type="password" autocomplete="off" placeholder="키를 입력하세요">
+    </label>
+    <label class="field">
+      <span class="field-label">모델명</span>
+      <input id="modelInput" type="text" autocomplete="off" placeholder="모델명을 입력하세요">
+    </label>
+    <label class="field" id="baseUrlField" hidden>
+      <span class="field-label">Base URL (OpenAI 호환)</span>
+      <input id="baseUrlInput" type="url" autocomplete="off" placeholder="https://example.com/v1">
+    </label>
+    <div class="row">
+      <button id="saveSettingsBtn" type="button" class="primary-btn small">저장</button>
+      <button id="deleteKeyBtn" type="button" class="ghost-btn danger">키 삭제</button>
+    </div>
+    <p class="note">키는 이 기기에만 저장됩니다. 키가 없어도 프롬프트 복사는 쓸 수 있습니다.</p>
+  </section>
+
+  <nav class="tabs" aria-label="기능 선택">
+    <button id="tabReplyBtn" type="button" class="tab active" aria-pressed="true">답장</button>
+    <button id="tabCourseBtn" type="button" class="tab" aria-pressed="false">데이트 코스</button>
+  </nav>
+
+  <div id="replyTab">
+    <section class="panel">
+      <div class="field">
+        <span class="field-label">대화 캡처 (선택, 최대 3장)</span>
+        <input id="captureInput" type="file" accept="image/*" multiple hidden>
+        <button id="captureAddBtn" type="button" class="ghost-btn capture-add">캡처 올리기</button>
+        <div id="capturePreview" class="capture-preview"></div>
+        <p id="captureNote" class="note" hidden>캡처는 저장되지 않고, 답장을 만들 때만 선택한 AI 제공자에게 전송됩니다. 프롬프트 복사를 쓸 때는 캡처를 AI 채팅에 직접 첨부하세요.</p>
+      </div>
+      <label class="field">
+        <span class="field-label">상대 메시지</span>
+        <textarea id="messageInput" rows="3" placeholder="상대가 보낸 메시지를 붙여넣으세요 (캡처만 올려도 됩니다)"></textarea>
+      </label>
+      <label class="field">
+        <span class="field-label">최근 대화 맥락 (선택)</span>
+        <textarea id="contextInput" rows="3" placeholder="앞뒤 대화가 있으면 붙여넣으세요"></textarea>
+      </label>
+
+      <div class="field">
+        <span class="field-label">관계 단계</span>
+        <div class="chips" data-group="stage">
+          <button type="button" class="chip" data-value="처음">처음</button>
+          <button type="button" class="chip" data-value="썸 초반">썸 초반</button>
+          <button type="button" class="chip" data-value="썸 후반">썸 후반</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">목적</span>
+        <div class="chips" data-group="purpose">
+          <button type="button" class="chip" data-value="대화 이어가기">대화 이어가기</button>
+          <button type="button" class="chip" data-value="약속 잡기">약속 잡기</button>
+          <button type="button" class="chip" data-value="호감 표현">호감 표현</button>
+          <button type="button" class="chip" data-value="선 긋기">선 긋기</button>
+          <button type="button" class="chip" data-value="수습">수습</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">내 말투</span>
+        <div class="chips" data-group="tone">
+          <button type="button" class="chip" data-value="존댓말">존댓말</button>
+          <button type="button" class="chip" data-value="반말">반말</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">ㅋㅋ·이모티콘</span>
+        <div class="chips" data-group="laugh">
+          <button type="button" class="chip" data-value="없음">없음</button>
+          <button type="button" class="chip" data-value="가끔">가끔</button>
+          <button type="button" class="chip" data-value="자주">자주</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">문장 길이</span>
+        <div class="chips" data-group="length">
+          <button type="button" class="chip" data-value="짧게">짧게</button>
+          <button type="button" class="chip" data-value="보통">보통</button>
+          <button type="button" class="chip" data-value="길게">길게</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="generateBtn" type="button" class="primary-btn">답장 3안 만들기</button>
+        <button id="copyPromptBtn" type="button" class="ghost-btn">프롬프트 복사</button>
+      </div>
+      <p id="statusText" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="resultsSection" class="panel" hidden>
+      <h2>답장 3안</h2>
+      <div id="resultsList"></div>
+      <div id="rawFallback" hidden>
+        <p class="note">응답 형식을 해석하지 못해 원문을 그대로 보여줍니다.</p>
+        <pre id="rawText"></pre>
+        <button id="copyRawBtn" type="button" class="ghost-btn">원문 복사</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="courseTab" hidden>
+    <section class="panel">
+      <label class="field">
+        <span class="field-label">데이트 장소·지역</span>
+        <input id="coursePlaceInput" type="text" autocomplete="off" placeholder="예: 잠실, 성수, 홍대">
+      </label>
+      <label class="field">
+        <span class="field-label">날짜·시간대 (선택)</span>
+        <input id="courseWhenInput" type="text" autocomplete="off" placeholder="예: 이번 토요일 오후 2시">
+      </label>
+
+      <div class="field">
+        <span class="field-label">관계 단계</span>
+        <div class="chips" data-group="stage">
+          <button type="button" class="chip" data-value="처음">처음</button>
+          <button type="button" class="chip" data-value="썸 초반">썸 초반</button>
+          <button type="button" class="chip" data-value="썸 후반">썸 후반</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">예산대 (2인 기준)</span>
+        <div class="chips" data-group="budget">
+          <button type="button" class="chip" data-value="3만원 이하">3만원 이하</button>
+          <button type="button" class="chip" data-value="3~5만원">3~5만원</button>
+          <button type="button" class="chip" data-value="5~10만원">5~10만원</button>
+          <button type="button" class="chip" data-value="10만원 이상">10만원 이상</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">분위기·목적</span>
+        <div class="chips" data-group="mood">
+          <button type="button" class="chip" data-value="가볍게">가볍게</button>
+          <button type="button" class="chip" data-value="로맨틱">로맨틱</button>
+          <button type="button" class="chip" data-value="액티비티">액티비티</button>
+          <button type="button" class="chip" data-value="맛집 중심">맛집 중심</button>
+          <button type="button" class="chip" data-value="조용히 대화">조용히 대화</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="field-label">상대 취향·제약 (선택)</span>
+        <textarea id="coursePreferenceInput" rows="2" placeholder="예: 매운 거 못 먹음, 술 안 마심, 전시 좋아함"></textarea>
+      </label>
+
+      <div class="actions">
+        <button id="generateCourseBtn" type="button" class="primary-btn">데이트 코스 만들기</button>
+        <button id="copyCoursePromptBtn" type="button" class="ghost-btn">프롬프트 복사</button>
+      </div>
+      <p id="courseStatusText" class="status" role="status" aria-live="polite"></p>
+      <p class="note">AI가 추천한 가게는 실재하지 않거나 영업시간이 다를 수 있습니다. 지도 링크로 영업 여부를 먼저 확인하세요.</p>
+    </section>
+
+    <section id="courseResultsSection" class="panel" hidden>
+      <h2>데이트 코스</h2>
+      <div id="courseResultsList"></div>
+      <p id="courseBackup" class="course-backup" hidden></p>
+      <div id="courseProposalCard" class="reply-card" hidden>
+        <div class="reply-head">
+          <span class="reply-tone">제안 멘트</span>
+          <button id="copyProposalBtn" type="button" class="copy-btn">복사</button>
+        </div>
+        <p id="courseProposalText" class="reply-text"></p>
+      </div>
+      <div id="courseRawFallback" hidden>
+        <p class="note">응답 형식을 해석하지 못해 원문을 그대로 보여줍니다.</p>
+        <pre id="courseRawText"></pre>
+        <button id="copyCourseRawBtn" type="button" class="ghost-btn">원문 복사</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="app-footer">썸답장 v1</footer>
+
+<script src="rules.js?v=1"></script>
+<script src="core.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
