@@ -8,12 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="app-header">
   <div class="app-title">
-    <h1>Signal Note <span class="version">v4</span></h1>
+    <h1>Signal Note <span class="version">v5</span></h1>
     <p class="app-subtitle">답장·신호 판독·먼저 연락·데이트 코스</p>
   </div>
   <button id="settingsToggle" type="button" class="ghost-btn" aria-expanded="false">API 설정</button>
@@ -331,6 +331,64 @@
         </div>
       </div>
 
+      <div class="field">
+        <span class="field-label">음식 종류 (복수 선택, 안 고르면 상관없음)</span>
+        <div class="food-groups">
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="한식" aria-pressed="false">한식</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="한식 고기·구이" aria-pressed="false">고기·구이</button>
+              <button type="button" class="chip" data-food-value="한식 국밥·찌개" aria-pressed="false">국밥·찌개</button>
+              <button type="button" class="chip" data-food-value="한식 냉면·면" aria-pressed="false">냉면·면</button>
+              <button type="button" class="chip" data-food-value="한식 한정식" aria-pressed="false">한정식</button>
+            </div>
+          </div>
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="중식" aria-pressed="false">중식</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="중식 중식당" aria-pressed="false">중식당</button>
+              <button type="button" class="chip" data-food-value="중식 마라·훠궈" aria-pressed="false">마라·훠궈</button>
+              <button type="button" class="chip" data-food-value="중식 딤섬" aria-pressed="false">딤섬</button>
+            </div>
+          </div>
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="양식" aria-pressed="false">양식</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="양식 이탈리안" aria-pressed="false">이탈리안</button>
+              <button type="button" class="chip" data-food-value="양식 스테이크" aria-pressed="false">스테이크</button>
+              <button type="button" class="chip" data-food-value="양식 프렌치·브런치" aria-pressed="false">프렌치·브런치</button>
+            </div>
+          </div>
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="일식" aria-pressed="false">일식</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="일식 스시·오마카세" aria-pressed="false">스시·오마카세</button>
+              <button type="button" class="chip" data-food-value="일식 라멘·우동" aria-pressed="false">라멘·우동</button>
+              <button type="button" class="chip" data-food-value="일식 이자카야" aria-pressed="false">이자카야</button>
+            </div>
+          </div>
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="아시안" aria-pressed="false">아시안</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="아시안 태국" aria-pressed="false">태국</button>
+              <button type="button" class="chip" data-food-value="아시안 베트남" aria-pressed="false">베트남</button>
+              <button type="button" class="chip" data-food-value="아시안 인도" aria-pressed="false">인도</button>
+            </div>
+          </div>
+          <div class="food-group">
+            <button type="button" class="chip food-category" data-food-value="기타" aria-pressed="false">기타</button>
+            <div class="chips food-chips">
+              <button type="button" class="chip" data-food-value="기타 멕시칸" aria-pressed="false">멕시칸</button>
+              <button type="button" class="chip" data-food-value="기타 해산물" aria-pressed="false">해산물</button>
+              <button type="button" class="chip" data-food-value="기타 분식" aria-pressed="false">분식</button>
+              <button type="button" class="chip" data-food-value="기타 비건·건강식" aria-pressed="false">비건·건강식</button>
+              <button type="button" class="chip" data-food-value="기타 카페·디저트 중심" aria-pressed="false">카페·디저트 중심</button>
+              <button type="button" class="chip" data-food-value="기타 술·바 중심" aria-pressed="false">술·바 중심</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <label class="field">
         <span class="field-label">상대 취향·제약 (선택)</span>
         <textarea id="coursePreferenceInput" rows="2" placeholder="예: 매운 거 못 먹음, 술 안 마심, 전시 좋아함"></textarea>
@@ -364,10 +422,10 @@
   </div>
 </main>
 
-<footer class="app-footer">Signal Note v4</footer>
+<footer class="app-footer">Signal Note v5</footer>
 
-<script src="rules.js?v=4"></script>
-<script src="core.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="rules.js?v=5"></script>
+<script src="core.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

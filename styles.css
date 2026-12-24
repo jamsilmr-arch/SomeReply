@@ -122,3 +122,10 @@ pre {
 .tab { padding: 11px 2px; font-size: 13px; letter-spacing: -0.3px; }
 .signal-list { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; font-size: 15px; }
 .signal-list li { margin-bottom: 5px; word-break: break-word; }
+
+/* v5: 데이트 코스 음식 종류 (대분류 + 세부, 복수 선택) */
+.food-groups { display: flex; flex-direction: column; gap: 12px; }
+.food-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.food-category { align-self: flex-start; font-weight: 700; padding: 7px 14px; }
+.food-chips { gap: 6px; }
+.food-chips .chip { padding: 7px 11px; font-size: 13px; max-width: 100%; }

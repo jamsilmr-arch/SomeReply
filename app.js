@@ -3,7 +3,7 @@
   'use strict';
   var core = window.SomeReplyCore;
   var RULES = window.SomeReplyRules || [];
-  // v4에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
+  // v5에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
   var STORAGE_KEY = 'someReply.settings.v1';
 
   var defaults = {
@@ -23,6 +23,7 @@
     situation: '첫 연락',
     budget: '3~5만원',
     mood: '가볍게',
+    courseFoods: [],
     coursePlace: ''
   };
 
@@ -39,6 +40,8 @@
               if (typeof saved.models[p] === 'string') merged.models[p] = saved.models[p];
             });
           }
+        } else if (k === 'courseFoods') {
+          merged.courseFoods = core.normalizeFoodSelection(saved.courseFoods);
         } else if (typeof saved[k] === 'string') {
           merged[k] = saved[k];
         }
@@ -195,7 +198,7 @@
   // 칩 그룹: 클릭하면 settings에 반영하고 active 표시를 바꾼다.
   // stage처럼 두 탭에 같은 그룹이 있으면 양쪽 모두 함께 동기화된다.
   function syncChips() {
-    document.querySelectorAll('.chips').forEach(function (group) {
+    document.querySelectorAll('.chips[data-group]').forEach(function (group) {
       var key = group.getAttribute('data-group');
       group.querySelectorAll('.chip').forEach(function (chip) {
         var active = chip.getAttribute('data-value') === settings[key];
@@ -205,7 +208,7 @@
     });
   }
 
-  document.querySelectorAll('.chips').forEach(function (group) {
+  document.querySelectorAll('.chips[data-group]').forEach(function (group) {
     var key = group.getAttribute('data-group');
     group.querySelectorAll('.chip').forEach(function (chip) {
       chip.addEventListener('click', function () {
@@ -215,6 +218,24 @@
         syncChips();
         saveSettings();
       });
+    });
+  });
+
+  // 음식 종류 칩: 복수 선택. 아무것도 안 고르면 상관없음.
+  function syncFoodChips() {
+    document.querySelectorAll('[data-food-value]').forEach(function (chip) {
+      var active = settings.courseFoods.indexOf(chip.getAttribute('data-food-value')) !== -1;
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  document.querySelectorAll('[data-food-value]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      settings.courseFoods = core.toggleFoodSelection(
+        settings.courseFoods, chip.getAttribute('data-food-value'));
+      syncFoodChips();
+      saveSettings();
     });
   });
 
@@ -277,6 +298,7 @@
         stage: settings.stage,
         budget: settings.budget,
         mood: settings.mood,
+        foods: settings.courseFoods,
         preference: els.coursePreferenceInput.value
       },
       style()
@@ -904,6 +926,7 @@
 
   els.coursePlaceInput.value = settings.coursePlace || '';
   syncChips();
+  syncFoodChips();
   syncSettingsInputs();
   syncFirstFields();
   renderCaptures();

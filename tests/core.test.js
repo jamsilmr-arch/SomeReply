@@ -170,7 +170,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('이름·버전 일치: Signal Note v4 = 자산 ?v=4 = 캐시 some-reply-v4, 설정 키는 기존 유지', () => {
+  await ok('이름·버전 일치: Signal Note v5 = 자산 ?v=5 = 캐시 some-reply-v5, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
@@ -178,17 +178,17 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
     const oldName = '썸' + '답장';
     assert(html.includes('<title>Signal Note</title>'));
-    assert(html.includes('Signal Note <span class="version">v4</span>'));
-    assert(html.includes('Signal Note v4'));
+    assert(html.includes('Signal Note <span class="version">v5</span>'));
+    assert(html.includes('Signal Note v5'));
     assert(html.includes('답장·신호 판독·먼저 연락·데이트 코스'));
     assert.strictEqual(manifest.name, 'Signal Note');
     assert.strictEqual(manifest.short_name, 'Signal Note');
     assert(readme.startsWith('# Signal Note (SomeReply)'));
     [html, sw, app, readme, JSON.stringify(manifest)].forEach(t => assert(!t.includes(oldName), '옛 이름 잔존'));
-    ['styles.css?v=4', 'rules.js?v=4', 'core.js?v=4', 'app.js?v=4'].forEach(a => assert(html.includes(a), a));
-    ['styles.css?v=4', 'rules.js?v=4', 'core.js?v=4', 'app.js?v=4'].forEach(a => assert(sw.includes(a), 'sw ' + a));
-    assert(sw.includes("some-reply-v4"));
-    assert.strictEqual(core.VERSION, 'v4');
+    ['styles.css?v=5', 'rules.js?v=5', 'core.js?v=5', 'app.js?v=5'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=5', 'rules.js?v=5', 'core.js?v=5', 'app.js?v=5'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v5"));
+    assert.strictEqual(core.VERSION, 'v5');
     // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
     assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
@@ -347,6 +347,85 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     assert.strictEqual(links.naver, 'https://map.naver.com/p/search/' + encodeURIComponent('잠실 조용한 카페'));
     assert.strictEqual(links.kakao, 'https://map.kakao.com/link/search/' + encodeURIComponent('잠실 조용한 카페'));
     assert(!links.naver.includes(' '), '공백이 인코딩돼야 한다');
+  });
+
+  await ok('음식 종류 분류: 대분류 6개·세부 22개, 한식·중식·양식이 보인다', () => {
+    assert.deepStrictEqual(core.FOOD_GROUPS.map(g => g.category),
+      ['한식', '중식', '양식', '일식', '아시안', '기타']);
+    assert.strictEqual(core.FOOD_GROUPS.reduce((n, g) => n + g.items.length, 0), 22);
+    assert.strictEqual(core.FOOD_OPTIONS.length, 28);
+    ['한식', '중식', '양식', '한식 고기·구이', '중식 마라·훠궈', '양식 이탈리안',
+     '일식 스시·오마카세', '아시안 태국', '기타 카페·디저트 중심']
+      .forEach(v => assert(core.FOOD_OPTIONS.includes(v), '음식 옵션 누락: ' + v));
+  });
+
+  await ok('음식 선택 토글: 복수 선택, 대분류↔세부 상호 정리, 해제', () => {
+    let sel = [];
+    sel = core.toggleFoodSelection(sel, '한식 고기·구이');
+    sel = core.toggleFoodSelection(sel, '양식 이탈리안');
+    assert.deepStrictEqual(sel, ['한식 고기·구이', '양식 이탈리안'], '복수 선택');
+    // 대분류를 고르면 같은 그룹 세부 선택은 정리된다
+    sel = core.toggleFoodSelection(sel, '한식');
+    assert.deepStrictEqual(sel, ['한식', '양식 이탈리안']);
+    // 세부를 고르면 대분류 선택이 해제된다
+    sel = core.toggleFoodSelection(sel, '한식 냉면·면');
+    assert.deepStrictEqual(sel, ['한식 냉면·면', '양식 이탈리안']);
+    // 다시 누르면 해제
+    sel = core.toggleFoodSelection(sel, '양식 이탈리안');
+    assert.deepStrictEqual(sel, ['한식 냉면·면']);
+    // 모르는 값은 무시, 중복·무효값 정규화
+    assert.deepStrictEqual(core.toggleFoodSelection(sel, '없는음식'), sel);
+    assert.deepStrictEqual(
+      core.normalizeFoodSelection(['양식', '양식 스테이크', '양식', '없는값', '중식 딤섬']),
+      ['중식 딤섬', '양식']);
+    assert.deepStrictEqual(core.normalizeFoodSelection(null), []);
+    assert.deepStrictEqual(core.normalizeFoodSelection('한식'), []);
+  });
+
+  await ok('코스 프롬프트 음식 반영: 선택·복수·미선택(상관없음), 변경 시 프롬프트 변경', () => {
+    const none = core.buildCoursePrompt(baseCourse, baseStyle);
+    assert(none.includes('- 음식 종류: 상관없음'));
+    assert(none.includes('음식 종류는 상관없다'));
+    const one = core.buildCoursePrompt({ ...baseCourse, foods: ['한식 고기·구이'] }, baseStyle);
+    assert(one.includes('- 음식 종류: 한식 고기·구이'));
+    assert(one.includes('메인 식사 장소는 선택한 음식 종류(한식 고기·구이) 중 하나로 정해라'));
+    assert(one.includes('선택하지 않은 음식 종류를 메인 식사로 넣지 마라'));
+    assert(one.includes('나머지 장소(카페·산책·전시 등)는 그 식사와 어울리게'));
+    const many = core.buildCoursePrompt(
+      { ...baseCourse, foods: ['중식', '일식 라멘·우동'] }, baseStyle);
+    assert(many.includes('- 음식 종류: 중식, 일식 라멘·우동'));
+    assert(many.includes('복수 선택이면 그중 하나로 메인 식사를 정하거나'));
+    assert.strictEqual(new Set([none, one, many]).size, 3, '음식 선택 변경 시 프롬프트가 달라야 한다');
+    // 무효값만 있으면 상관없음으로 동작
+    const invalid = core.buildCoursePrompt({ ...baseCourse, foods: ['없는음식'] }, baseStyle);
+    assert(invalid.includes('- 음식 종류: 상관없음'));
+  });
+
+  await ok('음식 칩 UI 배선·저장·복원 감사와 좁은 폭 CSS', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+    assert(html.includes('음식 종류 (복수 선택, 안 고르면 상관없음)'));
+    const foodValues = [...html.matchAll(/data-food-value="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(foodValues, core.FOOD_OPTIONS, 'HTML 음식 칩이 core 분류와 일치해야 한다');
+    // 대분류 칩이 세부보다 먼저, 한식·중식·양식이 한눈에 보인다
+    assert(foodValues.indexOf('한식') < foodValues.indexOf('한식 고기·구이'));
+    assert(foodValues.indexOf('양식') < foodValues.indexOf('일식'));
+    // 토글·동기화·저장·복원·프롬프트 연결
+    assert(app.includes("querySelectorAll('[data-food-value]')"), '음식 칩 선택자 없음');
+    assert(app.includes('core.toggleFoodSelection'), '음식 토글 연결 없음');
+    assert(app.includes('syncFoodChips();'), '음식 칩 초기 동기화 없음');
+    assert(app.includes('foods: settings.courseFoods'), '코스 프롬프트에 음식 선택 전달 없음');
+    const defaultsBlock = app.split('function loadSettings')[0].split('var defaults')[1];
+    assert(/courseFoods\s*:\s*\[\]/.test(defaultsBlock), '기본값은 미선택(상관없음)');
+    assert(app.includes('core.normalizeFoodSelection(saved.courseFoods)'), '저장값 복원·정규화 없음');
+    // 단일 선택 칩 로직이 음식 칩(data-group 없음)을 건드리지 않는다
+    assert(app.includes("querySelectorAll('.chips[data-group]')"), '단일 선택 칩 범위 제한 없음');
+    assert(!app.includes("querySelectorAll('.chips')"), '음식 칩까지 단일 선택으로 처리하면 안 된다');
+    // 좁은 폭: 칩 줄바꿈 + 최대 폭 제한
+    assert(/\.food-chips \{[^}]*gap: 6px/.test(css));
+    assert(/\.food-chips \.chip \{[^}]*max-width: 100%/.test(css));
+    assert(/\.chips \{[^}]*flex-wrap: wrap/.test(css), '칩 줄바꿈 없음');
   });
 
   await ok('탭·캡처·코스 UI 배선 감사', () => {

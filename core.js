@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = 'v4';
+  var VERSION = 'v5';
 
   // 기본 모델 (2026-12 검색 확인, 설정 화면에서 편집 가능)
   var DEFAULT_MODELS = {
@@ -22,6 +22,54 @@
   var MOODS = ['가볍게', '로맨틱', '액티비티', '맛집 중심', '조용히 대화'];
   var SITUATIONS = ['첫 연락', '재연락', '약속 제안'];
   var VERDICTS = ['관심 있음 가능성', '애매함', '관심 없음 가능성'];
+
+  // 데이트 코스 음식 종류: 대분류만 골라도 되고, 세부 종류를 복수 선택해도 된다.
+  // 저장값은 대분류는 '한식', 세부는 '한식 고기·구이' 형태다.
+  var FOOD_GROUPS = [
+    { category: '한식', items: ['고기·구이', '국밥·찌개', '냉면·면', '한정식'] },
+    { category: '중식', items: ['중식당', '마라·훠궈', '딤섬'] },
+    { category: '양식', items: ['이탈리안', '스테이크', '프렌치·브런치'] },
+    { category: '일식', items: ['스시·오마카세', '라멘·우동', '이자카야'] },
+    { category: '아시안', items: ['태국', '베트남', '인도'] },
+    { category: '기타', items: ['멕시칸', '해산물', '분식', '비건·건강식', '카페·디저트 중심', '술·바 중심'] }
+  ];
+  var FOOD_OPTIONS = [];
+  FOOD_GROUPS.forEach(function (group) {
+    FOOD_OPTIONS.push(group.category);
+    group.items.forEach(function (item) { FOOD_OPTIONS.push(group.category + ' ' + item); });
+  });
+
+  // 유효한 음식 선택만 남기고 그룹 순서대로 정렬한다.
+  // 대분류가 선택돼 있으면 같은 그룹의 세부 선택은 중복이라 제거한다.
+  function normalizeFoodSelection(values) {
+    var picked = {};
+    (Array.isArray(values) ? values : []).forEach(function (v) {
+      if (FOOD_OPTIONS.indexOf(v) !== -1) picked[v] = true;
+    });
+    return FOOD_OPTIONS.filter(function (option) {
+      if (!picked[option]) return false;
+      var space = option.indexOf(' ');
+      if (space !== -1 && picked[option.slice(0, space)]) return false;
+      return true;
+    });
+  }
+
+  // 음식 칩 토글: 대분류를 고르면 그 그룹 세부를 비우고,
+  // 세부를 고르면 대분류 선택을 해제한다.
+  function toggleFoodSelection(values, value) {
+    var current = normalizeFoodSelection(values);
+    if (FOOD_OPTIONS.indexOf(value) === -1) return current;
+    if (current.indexOf(value) !== -1) {
+      return current.filter(function (v) { return v !== value; });
+    }
+    var category = value.split(' ')[0];
+    var isCategory = value.indexOf(' ') === -1;
+    var next = current.filter(function (v) {
+      return isCategory ? v.split(' ')[0] !== category : v !== category;
+    });
+    next.push(value);
+    return normalizeFoodSelection(next);
+  }
 
   // 캡처 기본값: 최대 3장, 긴 변 1568px로 줄여 JPEG로 전송한다.
   var MAX_CAPTURES = 3;
@@ -110,11 +158,12 @@
     return lines.join('\n');
   }
 
-  // input: { place, when, stage, budget, mood, preference }
+  // input: { place, when, stage, budget, mood, foods, preference }
   // style: { tone, laugh, length } — 제안 멘트 말투에 쓴다.
   function buildCoursePrompt(input, style) {
     input = input || {};
     style = style || {};
+    var foods = normalizeFoodSelection(input.foods);
     var lines = [];
     lines.push('너는 썸 타는 상대와의 데이트 코스를 짜주는 도우미다.');
     lines.push('아래 조건으로 시간순 데이트 코스를 만들어라.');
@@ -127,6 +176,7 @@
     lines.push('- 관계 단계: ' + (input.stage || '썸 초반'));
     lines.push('- 예산대 (2인 기준): ' + (input.budget || '3~5만원'));
     lines.push('- 분위기·목적: ' + (input.mood || '가볍게'));
+    lines.push('- 음식 종류: ' + (foods.length ? foods.join(', ') : '상관없음'));
     if (input.preference && String(input.preference).trim()) {
       lines.push('- 상대 취향·제약: ' + String(input.preference).trim());
     }
@@ -137,8 +187,13 @@
     lines.push('3. 실재가 확실하지 않은 상호는 단정하지 마라. 확실하지 않으면 상호 대신 장소 유형(예: "조용한 카페")으로 적고, 후보 이름은 예시임을 알 수 있게 써라. 폐업했을 수 있는 가게를 확정적으로 추천하지 마라.');
     lines.push('4. 관계 단계에 맞게 부담 없는 코스로 짜라. 처음 만나는 단계면 짧고 가볍게, 썸 후반이면 조금 더 길고 로맨틱하게.');
     lines.push('5. 예산대를 넘지 않게 구성해라.');
-    lines.push('6. 비가 오거나 예약에 실패했을 때의 대안을 한 줄로 넣어라.');
-    lines.push('7. 상대에게 보낼 제안 멘트를 1개 만들어라. 말투는 ' + (style.tone || '존댓말') + ', ' + laughGuide(style.laugh) + ', 길이는 ' + lengthGuide(style.length) + '. 부담 주지 말고 선택지를 주는 식으로 써라.');
+    if (foods.length) {
+      lines.push('6. 메인 식사 장소는 선택한 음식 종류(' + foods.join(', ') + ') 중 하나로 정해라. 복수 선택이면 그중 하나로 메인 식사를 정하거나 식사와 후식 등으로 나눠 반영하고, 선택하지 않은 음식 종류를 메인 식사로 넣지 마라. 나머지 장소(카페·산책·전시 등)는 그 식사와 어울리게 구성해라.');
+    } else {
+      lines.push('6. 음식 종류는 상관없다. 지역·예산·분위기에 맞는 메인 식사를 골라라.');
+    }
+    lines.push('7. 비가 오거나 예약에 실패했을 때의 대안을 한 줄로 넣어라.');
+    lines.push('8. 상대에게 보낼 제안 멘트를 1개 만들어라. 말투는 ' + (style.tone || '존댓말') + ', ' + laughGuide(style.laugh) + ', 길이는 ' + lengthGuide(style.length) + '. 부담 주지 말고 선택지를 주는 식으로 써라.');
     lines.push('');
     lines.push('[출력 형식]');
     lines.push('설명 없이 아래 JSON만 출력해라. 코드 블록 표시도 붙이지 마라.');
@@ -547,6 +602,10 @@
     MOODS: MOODS,
     SITUATIONS: SITUATIONS,
     VERDICTS: VERDICTS,
+    FOOD_GROUPS: FOOD_GROUPS,
+    FOOD_OPTIONS: FOOD_OPTIONS,
+    normalizeFoodSelection: normalizeFoodSelection,
+    toggleFoodSelection: toggleFoodSelection,
     MAX_CAPTURES: MAX_CAPTURES,
     MAX_IMAGE_EDGE: MAX_IMAGE_EDGE,
     IMAGE_JPEG_QUALITY: IMAGE_JPEG_QUALITY,
