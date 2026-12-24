@@ -1,12 +1,12 @@
-// 썸답장 서비스워커 v3 — 캐시 버전은 표시 버전(v3)과 같은 번호로 유지한다.
-var CACHE_NAME = 'some-reply-v3';
+// Signal Note 서비스워커 v4 — 캐시 버전은 표시 버전(v4)과 같은 번호로 유지한다.
+var CACHE_NAME = 'some-reply-v4';
 var ASSETS = [
   '.',
   'index.html',
-  'styles.css?v=3',
-  'rules.js?v=3',
-  'core.js?v=3',
-  'app.js?v=3',
+  'styles.css?v=4',
+  'rules.js?v=4',
+  'core.js?v=4',
+  'app.js?v=4',
   'manifest.webmanifest',
   'icon.svg',
   'icon-192.png',

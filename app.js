@@ -1,9 +1,9 @@
-// 썸답장 UI 연결. 상대 메시지·대화 맥락·캡처·상대 취향은 저장하지 않고, 설정만 localStorage에 유지한다.
+// Signal Note UI 연결. 상대 메시지·대화 맥락·캡처·상대 취향은 저장하지 않고, 설정만 localStorage에 유지한다.
 (function () {
   'use strict';
   var core = window.SomeReplyCore;
   var RULES = window.SomeReplyRules || [];
-  // v3에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
+  // v4에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
   var STORAGE_KEY = 'someReply.settings.v1';
 
   var defaults = {

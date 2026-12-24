@@ -1,9 +1,9 @@
-// 썸답장 코어 로직: 프롬프트 빌더 / 응답 파싱 / API 호출
+// Signal Note 코어 로직: 프롬프트 빌더 / 응답 파싱 / API 호출
 // 브라우저와 Node 테스트에서 함께 쓴다. DOM·localStorage에 의존하지 않는다.
 (function (global) {
   'use strict';
 
-  var VERSION = 'v3';
+  var VERSION = 'v4';
 
   // 기본 모델 (2026-12 검색 확인, 설정 화면에서 편집 가능)
   var DEFAULT_MODELS = {

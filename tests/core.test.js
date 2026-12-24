@@ -170,16 +170,25 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('버전 일치: 표시 v3 = 자산 ?v=3 = 캐시 some-reply-v3, 설정 키는 기존 유지', () => {
+  await ok('이름·버전 일치: Signal Note v4 = 자산 ?v=4 = 캐시 some-reply-v4, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-    assert(html.includes('썸답장 <span class="version">v3</span>'));
-    assert(html.includes('썸답장 v3'));
-    ['styles.css?v=3', 'rules.js?v=3', 'core.js?v=3', 'app.js?v=3'].forEach(a => assert(html.includes(a), a));
-    ['styles.css?v=3', 'rules.js?v=3', 'core.js?v=3', 'app.js?v=3'].forEach(a => assert(sw.includes(a), 'sw ' + a));
-    assert(sw.includes("some-reply-v3"));
-    assert.strictEqual(core.VERSION, 'v3');
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
+    const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+    const oldName = '썸' + '답장';
+    assert(html.includes('<title>Signal Note</title>'));
+    assert(html.includes('Signal Note <span class="version">v4</span>'));
+    assert(html.includes('Signal Note v4'));
+    assert(html.includes('답장·신호 판독·먼저 연락·데이트 코스'));
+    assert.strictEqual(manifest.name, 'Signal Note');
+    assert.strictEqual(manifest.short_name, 'Signal Note');
+    assert(readme.startsWith('# Signal Note (SomeReply)'));
+    [html, sw, app, readme, JSON.stringify(manifest)].forEach(t => assert(!t.includes(oldName), '옛 이름 잔존'));
+    ['styles.css?v=4', 'rules.js?v=4', 'core.js?v=4', 'app.js?v=4'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=4', 'rules.js?v=4', 'core.js?v=4', 'app.js?v=4'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v4"));
+    assert.strictEqual(core.VERSION, 'v4');
     // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
     assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
