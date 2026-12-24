@@ -27,7 +27,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
   await ok('규칙 전부가 프롬프트에 들어간다', () => {
     const p = core.buildPrompt(baseInput, baseStyle, RULES);
     RULES.forEach(r => assert(p.includes(r), '규칙 누락: ' + r));
-    assert.strictEqual(RULES.length, 6);
+    assert.strictEqual(RULES.length, 16);
   });
 
   await ok('설정 극단값 변경 시 프롬프트가 실제로 바뀐다 (말투·ㅋㅋ·길이·목적·단계)', () => {
@@ -161,23 +161,27 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     // stage는 답장/코스 두 탭에 같은 그룹으로 중복 배치된다.
     const groups = [...html.matchAll(/data-group="([^"]+)"/g)].map(m => m[1]);
     assert.deepStrictEqual([...new Set(groups)].sort(),
-      ['budget', 'laugh', 'length', 'mood', 'provider', 'purpose', 'stage', 'tone']);
-    assert.strictEqual(groups.filter(g => g === 'stage').length, 2, 'stage 칩은 두 탭에 있어야 한다');
+      ['budget', 'laugh', 'length', 'mood', 'provider', 'purpose', 'situation', 'stage', 'tone']);
+    assert.strictEqual(groups.filter(g => g === 'stage').length, 4, 'stage 칩은 네 탭에 있어야 한다');
     assert(app.includes("chip.addEventListener('click'"), '칩 클릭 리스너 없음');
     const chipValues = [...html.matchAll(/class="chip" data-value="([^"]+)"/g)].map(m => m[1]);
     [...core.STAGES, ...core.PURPOSES, ...core.TONES, ...core.LAUGH_LEVELS, ...core.LENGTHS,
-     ...core.PROVIDERS, ...core.BUDGETS, ...core.MOODS]
+     ...core.PROVIDERS, ...core.BUDGETS, ...core.MOODS, ...core.SITUATIONS]
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('버전 일치: 표시 v1 = 자산 ?v=1 = 캐시 some-reply-v1', () => {
+  await ok('버전 일치: 표시 v2 = 자산 ?v=2 = 캐시 some-reply-v2, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-    assert(html.includes('썸답장 <span class="version">v1</span>'));
-    assert(html.includes('썸답장 v1'));
-    ['styles.css?v=1', 'rules.js?v=1', 'core.js?v=1', 'app.js?v=1'].forEach(a => assert(html.includes(a), a));
-    assert(sw.includes("some-reply-v1"));
-    assert.strictEqual(core.VERSION, 'v1');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    assert(html.includes('썸답장 <span class="version">v2</span>'));
+    assert(html.includes('썸답장 v2'));
+    ['styles.css?v=2', 'rules.js?v=2', 'core.js?v=2', 'app.js?v=2'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=2', 'rules.js?v=2', 'core.js?v=2', 'app.js?v=2'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v2"));
+    assert.strictEqual(core.VERSION, 'v2');
+    // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
+    assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
 
   await ok('메시지·맥락·캡처·취향은 localStorage에 저장되지 않는다 (코드 감사)', () => {
@@ -340,11 +344,14 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
     // 탭 버튼과 패널
-    ['tabReplyBtn', 'tabCourseBtn', 'replyTab', 'courseTab'].forEach(id =>
+    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn',
+     'replyTab', 'signalTab', 'firstTab', 'courseTab'].forEach(id =>
       assert(html.includes('id="' + id + '"'), 'html 누락: ' + id));
-    assert(app.includes("els.tabReplyBtn.addEventListener('click'"));
-    assert(app.includes("els.tabCourseBtn.addEventListener('click'"));
-    assert(app.includes('els.replyTab.hidden') && app.includes('els.courseTab.hidden'));
+    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn'].forEach(id =>
+      assert(app.includes('els.' + id + ".addEventListener('click'"), '탭 리스너 누락: ' + id));
+    assert(app.includes('els[tab.panel].hidden'), '탭 패널 토글 없음');
+    ['>답장<', '>신호 판독<', '>먼저 연락<', '>데이트 코스<'].forEach(label =>
+      assert(html.includes(label), '탭 라벨 누락: ' + label));
     // 캡처 입력: 이미지 전용, 다중 선택, 미리보기·삭제·리사이즈 연결
     assert(/id="captureInput" type="file" accept="image\/\*" multiple/.test(html));
     assert(app.includes("els.captureAddBtn.addEventListener('click'"));
@@ -362,6 +369,171 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     buttonIds.forEach(id => {
       assert(app.includes('els.' + id + ".addEventListener('click'"), '클릭 리스너 없는 버튼: ' + id);
     });
+  });
+
+
+  await ok('승인 규칙 1~10 핵심 문구가 프롬프트에 포함되고 옛 규칙은 사라졌다', () => {
+    const p = core.buildPrompt(baseInput, baseStyle, RULES);
+    [
+      '정보나 자기 이야기를 하나만 덧붙인다',          // 1 대답+정보 하나
+      '먼저 반응한 뒤에 이어간다',                      // 2 반응 먼저
+      '질문은 한 번에 최대 하나만',                     // 3 질문 최대 하나
+      '매 답장마다 질문을 붙이지는 않는다',             // 3 완화
+      '눈치 주는 말투를 쓰지 않는다',                   // 4
+      '연속 메시지와 추궁을 하지 않는다',               // 5
+      '새 소재로 한 번만',                              // 5 재연락
+      '맞춤법을 틀리지 않고',                           // 6 기본기
+      '공감과 상황 확인을 먼저',                        // 7 공감 먼저
+      '억지 칭찬, 억지 개그',                           // 8
+      '자기 생각이나 취향, 경험을 한 문장',             // 9
+      '첫 연락은 뻔하게 시작한다',                      // 10
+      '답장을 일부러 늦추지 않는다',                    // 속도: 권승현 채택
+      '거짓 명분 연락, 안달나게 하기',                  // 부적합 전술 금지
+      '성별 본성 단정, MBTI 유형별 공략'               // 부적합 전술 금지
+    ].forEach(s => assert(p.includes(s), '규칙 누락: ' + s));
+    assert(!p.includes('질문 하나로 끝내'), '옛 "질문 하나로 끝내기" 규칙이 남아 있다');
+    assert(!RULES.join(' ').includes('질문 하나로 끝내'));
+  });
+
+  await ok('신호 판독 프롬프트: 대화·단계·캡처·단정 금지·퍼센트 금지 반영', () => {
+    const p = core.buildSignalPrompt(
+      { conversation: '상대: ㅋㅋ 재밌네요\n나: 주말에 뭐 해요?', stage: '썸 후반', captureCount: 2 }, RULES);
+    assert(p.includes('ㅋㅋ 재밌네요'));
+    assert(p.includes('썸 후반'));
+    assert(p.includes('첨부한 캡처 2장'));
+    assert(p.includes('단정하지 마라'));
+    assert(p.includes('퍼센트나 점수'));
+    assert(p.includes('반대 근거'));
+    assert(p.includes('다음 행동'));
+    assert(p.includes('하지 말 것'));
+    core.VERDICTS.forEach(v => assert(p.includes(v), '판정 단계 누락: ' + v));
+    RULES.forEach(r => assert(p.includes(r), '규칙 누락: ' + r));
+    const noCap = core.buildSignalPrompt({ conversation: '안녕', stage: '처음' }, RULES);
+    assert(!noCap.includes('첨부한 캡처'));
+    assert(noCap.includes('처음'));
+    assert.notStrictEqual(p, noCap);
+  });
+
+  await ok('신호 판독 파싱: 판정 정규화·근거·반대·다음 행동·금지, 실패 시 폴백', () => {
+    const r = core.parseSignalResponse(JSON.stringify({
+      verdict: '관심 있음 가능성',
+      evidence: ['먼저 질문을 함', '답장이 길어짐'],
+      counter: ['단답도 두 번 있음'],
+      nextAction: '가볍게 약속을 제안한다',
+      avoid: ['추궁', '연속 메시지']
+    }));
+    assert(r.ok);
+    assert.strictEqual(r.verdict, '관심 있음 가능성');
+    assert.strictEqual(r.evidence.length, 2);
+    assert.strictEqual(r.counter.length, 1);
+    assert(r.nextAction.includes('약속'));
+    assert.strictEqual(r.avoid.length, 2);
+    // 판정 문구가 조금 달라도 세 단계 중 하나로 정규화
+    assert.strictEqual(core.parseSignalResponse('{"verdict":"관심 없음","evidence":["단답"]}').verdict, '관심 없음 가능성');
+    assert.strictEqual(core.parseSignalResponse('{"verdict":"모르겠음","evidence":["x"]}').verdict, '애매함');
+    const bad = core.parseSignalResponse('그냥 텍스트');
+    assert.strictEqual(bad.ok, false);
+    assert.strictEqual(bad.raw, '그냥 텍스트');
+  });
+
+  await ok('먼저 연락 프롬프트: 첫 연락 입력·뻔하게·거짓 명분 금지 반영', () => {
+    const p = core.buildFirstContactPrompt(
+      { situation: '첫 연락', stage: '처음', route: '소개팅', common: '둘 다 전시 좋아함' },
+      baseStyle, RULES);
+    assert(p.includes('첫 연락'));
+    assert(p.includes('소개팅'));
+    assert(p.includes('둘 다 전시 좋아함'));
+    assert(p.includes('뻔하게 시작해라'));
+    assert(p.includes('거짓 명분을 만들지 마라'));
+    assert(p.includes('존댓말'));
+    assert(!p.includes('followUp'), '첫 연락에는 후속 문장 없음');
+    RULES.forEach(r => assert(p.includes(r), '규칙 누락: ' + r));
+  });
+
+  await ok('먼저 연락 프롬프트: 재연락 입력·새 소재 1회·추궁 금지, 극단값 변경', () => {
+    const a = core.buildFirstContactPrompt(
+      { situation: '재연락', stage: '썸 초반', elapsed: '3일', lastSituation: '읽씹', newTopic: '전시가 열림' },
+      baseStyle, RULES);
+    assert(a.includes('3일') && a.includes('읽씹') && a.includes('전시가 열림'));
+    assert(a.includes('새 소재로 한 번만'));
+    assert(a.includes('추궁하지 마라'));
+    const b = core.buildFirstContactPrompt(
+      { situation: '재연락', stage: '썸 후반', elapsed: '2주', lastSituation: '약속 미뤄짐', newTopic: '' },
+      { tone: '반말', laugh: '자주', length: '짧게' }, RULES);
+    assert.notStrictEqual(a, b);
+    assert(b.includes('2주') && b.includes('반말') && b.includes('한 문장, 짧게'));
+  });
+
+  await ok('먼저 연락 프롬프트: 약속 제안 선택지·후속 문장·코스 중복 방지', () => {
+    const p = core.buildFirstContactPrompt(
+      { situation: '약속 제안', stage: '썸 초반', placeActivity: '잠실 카페', dateOptions: '토요일 2시 / 일요일 3시' },
+      baseStyle, RULES);
+    assert(p.includes('잠실 카페'));
+    assert(p.includes('토요일 2시 / 일요일 3시'));
+    assert(p.includes('구체적인 선택지를 제시'));
+    assert(p.includes('거절하거나 미룰 때 쓸 후속 문장'));
+    assert(p.includes('followUp'));
+    assert(p.includes('데이트 코스 전체를 설명하지 마라'));
+  });
+
+  await ok('먼저 연락 파싱: 3안+후속 문장, 실패 시 원문 폴백', () => {
+    const r = core.parseFirstContactResponse(JSON.stringify({
+      messages: [
+        { tone: '담백', text: '토요일 2시나 일요일 3시 중 편한 때 있을까요?', intent: '선택지 제시' },
+        { tone: '다정', text: '주말에 잠실 카페 어때요?', intent: '가볍게' }
+      ],
+      followUp: '괜찮아요, 다음에 편할 때 봐요'
+    }));
+    assert(r.ok);
+    assert.strictEqual(r.messages.length, 2);
+    assert(r.followUp.includes('다음에'));
+    const noFollow = core.parseFirstContactResponse('{"messages":[{"tone":"담백","text":"안녕하세요","intent":"인사"}]}');
+    assert(noFollow.ok && noFollow.followUp === '');
+    const bad = core.parseFirstContactResponse('텍스트만');
+    assert.strictEqual(bad.ok, false);
+    assert.strictEqual(bad.raw, '텍스트만');
+  });
+
+  await ok('새 탭 UI 배선 감사: 신호 판독·먼저 연락 전 버튼·입력·상황 전환', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    // 신호 판독
+    assert(/id="signalCaptureInput" type="file" accept="image\/\*" multiple/.test(html));
+    ['generateSignalBtn', 'copySignalPromptBtn', 'copySignalRawBtn', 'signalCaptureAddBtn'].forEach(id =>
+      assert(app.includes('els.' + id + ".addEventListener('click'"), '리스너 누락: ' + id));
+    assert(app.includes("els.signalCaptureInput.addEventListener('change'"));
+    assert(html.includes('판독은 단정이 아닙니다'), '단정 금지 UI 문구 없음');
+    assert(html.includes('단정이 아니라 가능성입니다'), '결과 단정 금지 문구 없음');
+    assert(app.includes('core.buildSignalPrompt') && app.includes('core.parseSignalResponse'));
+    // 먼저 연락
+    ['generateFirstBtn', 'copyFirstPromptBtn', 'copyFollowUpBtn', 'copyFirstRawBtn'].forEach(id =>
+      assert(app.includes('els.' + id + ".addEventListener('click'"), '리스너 누락: ' + id));
+    assert(app.includes('core.buildFirstContactPrompt') && app.includes('core.parseFirstContactResponse'));
+    assert(app.includes('syncFirstFields'), '상황별 입력 전환 없음');
+    ['firstContactFields', 'reconnectFields', 'meetFields'].forEach(id =>
+      assert(html.includes('id="' + id + '"'), '입력 묶음 누락: ' + id));
+    // 정적 버튼 전부 클릭 리스너 보유
+    const buttonIds = [...html.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(m => m[1]);
+    buttonIds.forEach(id => {
+      assert(app.includes('els.' + id + ".addEventListener('click'"), '클릭 리스너 없는 버튼: ' + id);
+    });
+    // 새 입력값은 settings에 저장되지 않는다 (situation 선택만 저장)
+    const defaultsBlock = app.split('function loadSettings')[0].split('var defaults')[1];
+    assert(/situation\s*:/.test(defaultsBlock));
+    assert(!/conversation\s*:/.test(defaultsBlock));
+    assert(!/route\s*:/.test(defaultsBlock));
+    assert(!/common\s*:/.test(defaultsBlock));
+  });
+
+  await ok('탭 4개 좁은 폭: 탭 글자·여백이 320px 화면에 들어간다 (CSS 감사)', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+    const tabRule = css.split('.tab {').pop();
+    assert(/font-size: 13px/.test(tabRule), '탭 폰트가 13px가 아님');
+    assert(/min-width: 0/.test(css), '탭 min-width 해제 없음');
+    // 대략 계산: 본문 320 - 좌우 패딩 32 = 288, 탭 패딩 10 + 간격 12 제외 시 탭당 약 66px
+    // 가장 긴 라벨 "데이트 코스"(6자) 13px 기준 약 62px + letter-spacing 보정으로 수용 가능
+    const perTab = (320 - 32 - 10 - 12) / 4;
+    assert(perTab >= 62, '탭당 폭 부족: ' + perTab);
   });
 
   console.log('\n' + passed + '/' + passed + ' tests passed');

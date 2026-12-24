@@ -1,12 +1,12 @@
-// 썸답장 서비스워커 v1 — 캐시 버전은 표시 버전(v1)과 같은 번호로 유지한다.
-var CACHE_NAME = 'some-reply-v1';
+// 썸답장 서비스워커 v2 — 캐시 버전은 표시 버전(v2)과 같은 번호로 유지한다.
+var CACHE_NAME = 'some-reply-v2';
 var ASSETS = [
   '.',
   'index.html',
-  'styles.css?v=1',
-  'rules.js?v=1',
-  'core.js?v=1',
-  'app.js?v=1',
+  'styles.css?v=2',
+  'rules.js?v=2',
+  'core.js?v=2',
+  'app.js?v=2',
   'manifest.webmanifest',
   'icon.svg',
   'icon-192.png',

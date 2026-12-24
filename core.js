@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = 'v1';
+  var VERSION = 'v2';
 
   // 기본 모델 (2026-12 검색 확인, 설정 화면에서 편집 가능)
   var DEFAULT_MODELS = {
@@ -20,6 +20,8 @@
   var PROVIDERS = ['claude', 'openai', 'custom'];
   var BUDGETS = ['3만원 이하', '3~5만원', '5~10만원', '10만원 이상'];
   var MOODS = ['가볍게', '로맨틱', '액티비티', '맛집 중심', '조용히 대화'];
+  var SITUATIONS = ['첫 연락', '재연락', '약속 제안'];
+  var VERDICTS = ['관심 있음 가능성', '애매함', '관심 없음 가능성'];
 
   // 캡처 기본값: 최대 3장, 긴 변 1568px로 줄여 JPEG로 전송한다.
   var MAX_CAPTURES = 3;
@@ -222,6 +224,181 @@
     return { ok: false, course: [], backup: '', proposal: '', raw: raw };
   }
 
+
+  function styleLines(style) {
+    return [
+      '- ' + (style.tone || '존댓말') + '로 쓴다',
+      '- ' + laughGuide(style.laugh),
+      '- 길이는 ' + lengthGuide(style.length)
+    ];
+  }
+
+  function ruleLines(rules) {
+    var lines = ['', '[규칙]'];
+    (rules || []).forEach(function (rule, i) { lines.push((i + 1) + '. ' + rule); });
+    return lines;
+  }
+
+  // input: { conversation, stage, captureCount }
+  // 호감/관심 없음 신호 판독. 단정과 가짜 정밀도를 금지한다.
+  function buildSignalPrompt(input, rules) {
+    input = input || {};
+    var captureCount = Number(input.captureCount || 0);
+    var conversation = String(input.conversation || '').trim();
+    var lines = [];
+    lines.push('너는 썸 타는 상대의 대화에서 호감 신호를 읽어주는 도우미다.');
+    lines.push('아래 대화를 보고 상대의 관심 정도를 판독해라.');
+    if (captureCount > 0) {
+      lines.push('');
+      lines.push('[대화 캡처]');
+      lines.push('첨부한 캡처 ' + captureCount + '장을 보고 판독해라. 캡처에서 누가 어떤 말을 했는지, 답장 길이·속도·질문 여부·먼저 연락하는 쪽이 누구인지 읽어라.');
+      lines.push('캡처 속 이름·프로필 사진 등 개인정보는 판독 결과에 쓰지 마라.');
+    }
+    if (conversation) {
+      lines.push('');
+      lines.push('[대화 내용]');
+      lines.push(conversation);
+    }
+    lines.push('');
+    lines.push('[상황]');
+    lines.push('- 관계 단계: ' + (input.stage || '썸 초반'));
+    lines.push('');
+    lines.push('[판독 규칙]');
+    lines.push('1. 단정하지 마라. 판정은 "관심 있음 가능성", "애매함", "관심 없음 가능성" 중 하나로만 하고, 퍼센트나 점수 같은 숫자로 정밀한 척하지 마라.');
+    lines.push('2. 근거는 상대의 실제 행동을 인용해서 적어라. 대화에 없는 사실을 지어내지 마라.');
+    lines.push('3. 반대 근거와 주의도 함께 적어라. 단답 한두 번, 답장이 늦은 것 하나로 관심 없다고 단정하지 마라. 바쁜 일정 같은 다른 설명이 가능한지 따져라.');
+    lines.push('4. 성별 본성, MBTI 유형, 잠재의식 같은 일반화로 판독하지 마라. 이 대화에서 드러난 행동만으로 판단해라.');
+    lines.push('5. 다음 행동은 한 가지만 구체적으로 추천해라. 안달나게 하기, 질투 유발, 일부러 답장 늦추기, 거짓 명분 같은 조작 전술은 추천하지 마라.');
+    lines.push('6. 하지 말 것도 적어라. 연속 메시지, 추궁, 눈치 주는 말투처럼 관계를 해치는 행동을 짚어라.');
+    lines = lines.concat(ruleLines(rules));
+    lines.push('');
+    lines.push('[출력 형식]');
+    lines.push('설명 없이 아래 JSON만 출력해라. 코드 블록 표시도 붙이지 마라.');
+    lines.push('{"verdict":"관심 있음 가능성|애매함|관심 없음 가능성 중 하나","evidence":["근거 1 (상대 행동 인용)","근거 2"],"counter":["반대 근거·주의 1"],"nextAction":"다음 행동 추천 한 가지","avoid":["하지 말 것 1","하지 말 것 2"]}');
+    return lines.join('\n');
+  }
+
+  // input: { situation, stage, route, common, elapsed, lastSituation, newTopic, placeActivity, dateOptions }
+  // style: { tone, laugh, length }
+  function buildFirstContactPrompt(input, style, rules) {
+    input = input || {};
+    style = style || {};
+    var situation = input.situation || '첫 연락';
+    var lines = [];
+    lines.push('너는 썸 타는 상대에게 먼저 보낼 문장을 대신 써주는 도우미다.');
+    lines.push('아래 정보를 보고 "' + situation + '" 문장 3안을 만들어라.');
+    lines.push('');
+    lines.push('[상황]');
+    lines.push('- 상황: ' + situation);
+    lines.push('- 관계 단계: ' + (input.stage || '썸 초반'));
+    if (situation === '첫 연락') {
+      if (String(input.route || '').trim()) lines.push('- 알게 된 경로: ' + String(input.route).trim());
+      if (String(input.common || '').trim()) lines.push('- 공통점·상대 정보: ' + String(input.common).trim());
+      lines.push('');
+      lines.push('[첫 연락 규칙]');
+      lines.push('1. 뻔하게 시작해라. 누구인지 밝히고 가볍게 인사하는 정도면 충분하다. 특별 멘트 강박을 버려라.');
+      lines.push('2. 거짓 명분을 만들지 마라. 닮은 사람 봤다, 꿈에 나왔다 같은 사실이 아닌 핑계는 금지한다.');
+      lines.push('3. 질문은 최대 하나, 답하기 쉬운 것만 묻는다. 호구조사를 하지 않는다.');
+    } else if (situation === '재연락') {
+      if (String(input.elapsed || '').trim()) lines.push('- 마지막 대화 후 경과: ' + String(input.elapsed).trim());
+      if (String(input.lastSituation || '').trim()) lines.push('- 마지막 상황: ' + String(input.lastSituation).trim());
+      if (String(input.newTopic || '').trim()) lines.push('- 새 소재: ' + String(input.newTopic).trim());
+      lines.push('');
+      lines.push('[재연락 규칙]');
+      lines.push('1. 이전 대화와 연결된 새 소재로 한 번만 연락하는 문장으로 써라. 새 소재가 주어지지 않았으면 마지막 상황에서 자연스럽게 이어지는 가벼운 소재를 제안해라.');
+      lines.push('2. 답장이 없었던 이유를 묻거나 추궁하지 마라. 눈치 주는 말투("바쁘신가 봐요" 등)도 금지한다.');
+      lines.push('3. 거짓 명분을 만들지 마라. 상대가 답하지 않아도 부담이 남지 않게 가볍게 끝내라.');
+    } else {
+      if (String(input.placeActivity || '').trim()) lines.push('- 희망 장소·활동: ' + String(input.placeActivity).trim());
+      if (String(input.dateOptions || '').trim()) lines.push('- 날짜·시간 선택지: ' + String(input.dateOptions).trim());
+      lines.push('');
+      lines.push('[약속 제안 규칙]');
+      lines.push('1. 막연하게 묻지 말고 날짜·시간·장소 중 구체적인 선택지를 제시해라. 상대가 고르기 쉽게 두 가지 안팎으로 좁혀라.');
+      lines.push('2. 부담을 주지 마라. 거절해도 어색하지 않게 빠져나갈 여지를 남겨라.');
+      lines.push('3. 데이트 코스 전체를 설명하지 마라. 약속을 잡는 문장 자체에만 집중해라.');
+      lines.push('4. 상대가 거절하거나 미룰 때 쓸 후속 문장을 1개 만들어라. 아쉬움을 드러내거나 재촉하지 말고 가볍게 물러나는 문장으로 써라.');
+    }
+    lines.push('');
+    lines.push('[내 말투]');
+    lines = lines.concat(styleLines(style));
+    lines = lines.concat(ruleLines(rules));
+    lines.push('');
+    lines.push('[출력 형식]');
+    lines.push('설명 없이 아래 JSON만 출력해라. 코드 블록 표시도 붙이지 마라.');
+    if (situation === '약속 제안') {
+      lines.push('{"messages":[{"tone":"담백","text":"제안 문장","intent":"의도 한 줄"},{"tone":"다정","text":"제안 문장","intent":"의도 한 줄"},{"tone":"플러팅","text":"제안 문장","intent":"의도 한 줄"}],"followUp":"거절·미루기 시 후속 문장"}');
+    } else {
+      lines.push('{"messages":[{"tone":"담백","text":"보낼 문장","intent":"의도 한 줄"},{"tone":"다정","text":"보낼 문장","intent":"의도 한 줄"},{"tone":"플러팅","text":"보낼 문장","intent":"의도 한 줄"}]}');
+    }
+    lines.push('text에는 실제로 보낼 문장만 넣고, intent는 왜 이렇게 쓰는지 한 줄로 설명한다.');
+    return lines.join('\n');
+  }
+
+  function strList(v) {
+    if (Array.isArray(v)) return v.map(str).filter(Boolean);
+    var one = str(v);
+    return one ? [one] : [];
+  }
+
+  // 신호 판독 응답 파싱. 실패하면 { ok:false, raw } 폴백.
+  function parseSignalResponse(text) {
+    var raw = String(text == null ? '' : text);
+    var candidates = jsonCandidates(raw);
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var data = JSON.parse(candidates[i]);
+        if (data && !Array.isArray(data) && (str(data.verdict) || strList(data.evidence).length)) {
+          var verdict = str(data.verdict);
+          if (VERDICTS.indexOf(verdict) === -1) {
+            verdict = VERDICTS.filter(function (v) { return verdict.indexOf(v.replace(' 가능성', '')) !== -1; })[0] || '애매함';
+          }
+          return {
+            ok: true,
+            verdict: verdict,
+            evidence: strList(data.evidence),
+            counter: strList(data.counter || data.caution || data.counterEvidence),
+            nextAction: str(data.nextAction) || str(data.next),
+            avoid: strList(data.avoid || data.dont),
+            raw: raw
+          };
+        }
+      } catch (e) { /* 다음 후보 시도 */ }
+    }
+    return { ok: false, verdict: '', evidence: [], counter: [], nextAction: '', avoid: [], raw: raw };
+  }
+
+  // 먼저 연락 응답 파싱. messages 3안 + followUp(선택). 실패하면 원문 폴백.
+  function parseFirstContactResponse(text) {
+    var raw = String(text == null ? '' : text);
+    var candidates = jsonCandidates(raw);
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var data = JSON.parse(candidates[i]);
+        var list = Array.isArray(data) ? data : (data.messages || data.replies);
+        if (Array.isArray(list)) {
+          var messages = list
+            .filter(function (r) { return r && typeof r.text === 'string' && r.text.trim(); })
+            .map(function (r) {
+              return {
+                tone: typeof r.tone === 'string' && r.tone.trim() ? r.tone.trim() : '문장',
+                text: r.text.trim(),
+                intent: typeof r.intent === 'string' ? r.intent.trim() : ''
+              };
+            });
+          if (messages.length) {
+            return {
+              ok: true,
+              messages: messages,
+              followUp: Array.isArray(data) ? '' : (str(data.followUp) || str(data.followup)),
+              raw: raw
+            };
+          }
+        }
+      } catch (e) { /* 다음 후보 시도 */ }
+    }
+    return { ok: false, messages: [], followUp: '', raw: raw };
+  }
+
   // 지도 검색 링크. 네이버: map.naver.com/p/search/{검색어},
   // 카카오: map.kakao.com/link/search/{검색어} (공식 URL 가이드 형식).
   function mapLinks(query) {
@@ -363,6 +540,8 @@
     PROVIDERS: PROVIDERS,
     BUDGETS: BUDGETS,
     MOODS: MOODS,
+    SITUATIONS: SITUATIONS,
+    VERDICTS: VERDICTS,
     MAX_CAPTURES: MAX_CAPTURES,
     MAX_IMAGE_EDGE: MAX_IMAGE_EDGE,
     IMAGE_JPEG_QUALITY: IMAGE_JPEG_QUALITY,
@@ -370,8 +549,12 @@
     resizeDimensions: resizeDimensions,
     buildPrompt: buildPrompt,
     buildCoursePrompt: buildCoursePrompt,
+    buildSignalPrompt: buildSignalPrompt,
+    buildFirstContactPrompt: buildFirstContactPrompt,
     parseReplyResponse: parseReplyResponse,
     parseCourseResponse: parseCourseResponse,
+    parseSignalResponse: parseSignalResponse,
+    parseFirstContactResponse: parseFirstContactResponse,
     mapLinks: mapLinks,
     buildApiRequest: buildApiRequest,
     extractApiText: extractApiText,

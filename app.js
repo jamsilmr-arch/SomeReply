@@ -3,6 +3,7 @@
   'use strict';
   var core = window.SomeReplyCore;
   var RULES = window.SomeReplyRules || [];
+  // v2에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
   var STORAGE_KEY = 'someReply.settings.v1';
 
   var defaults = {
@@ -19,6 +20,7 @@
     tone: '존댓말',
     laugh: '가끔',
     length: '보통',
+    situation: '첫 연락',
     budget: '3~5만원',
     mood: '가볍게',
     coursePlace: ''
@@ -50,6 +52,7 @@
   var settings = loadSettings();
   // 캡처는 메모리에만 둔다. [{ dataUrl, mediaType, data }]
   var captures = [];
+  var signalCaptures = [];
 
   function saveSettings() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) { /* 저장 실패 무시 */ }
@@ -67,8 +70,12 @@
     saveSettingsBtn: $('saveSettingsBtn'),
     deleteKeyBtn: $('deleteKeyBtn'),
     tabReplyBtn: $('tabReplyBtn'),
+    tabSignalBtn: $('tabSignalBtn'),
+    tabFirstBtn: $('tabFirstBtn'),
     tabCourseBtn: $('tabCourseBtn'),
     replyTab: $('replyTab'),
+    signalTab: $('signalTab'),
+    firstTab: $('firstTab'),
     courseTab: $('courseTab'),
     captureInput: $('captureInput'),
     captureAddBtn: $('captureAddBtn'),
@@ -84,6 +91,41 @@
     rawFallback: $('rawFallback'),
     rawText: $('rawText'),
     copyRawBtn: $('copyRawBtn'),
+    signalCaptureInput: $('signalCaptureInput'),
+    signalCaptureAddBtn: $('signalCaptureAddBtn'),
+    signalCapturePreview: $('signalCapturePreview'),
+    signalCaptureNote: $('signalCaptureNote'),
+    signalConversationInput: $('signalConversationInput'),
+    generateSignalBtn: $('generateSignalBtn'),
+    copySignalPromptBtn: $('copySignalPromptBtn'),
+    signalStatusText: $('signalStatusText'),
+    signalResultsSection: $('signalResultsSection'),
+    signalVerdictText: $('signalVerdictText'),
+    signalDetailList: $('signalDetailList'),
+    signalRawFallback: $('signalRawFallback'),
+    signalRawText: $('signalRawText'),
+    copySignalRawBtn: $('copySignalRawBtn'),
+    firstContactFields: $('firstContactFields'),
+    reconnectFields: $('reconnectFields'),
+    meetFields: $('meetFields'),
+    firstRouteInput: $('firstRouteInput'),
+    firstCommonInput: $('firstCommonInput'),
+    reconnectElapsedInput: $('reconnectElapsedInput'),
+    reconnectLastInput: $('reconnectLastInput'),
+    reconnectTopicInput: $('reconnectTopicInput'),
+    meetPlaceInput: $('meetPlaceInput'),
+    meetOptionsInput: $('meetOptionsInput'),
+    generateFirstBtn: $('generateFirstBtn'),
+    copyFirstPromptBtn: $('copyFirstPromptBtn'),
+    firstStatusText: $('firstStatusText'),
+    firstResultsSection: $('firstResultsSection'),
+    firstResultsList: $('firstResultsList'),
+    firstFollowUpCard: $('firstFollowUpCard'),
+    firstFollowUpText: $('firstFollowUpText'),
+    copyFollowUpBtn: $('copyFollowUpBtn'),
+    firstRawFallback: $('firstRawFallback'),
+    firstRawText: $('firstRawText'),
+    copyFirstRawBtn: $('copyFirstRawBtn'),
     coursePlaceInput: $('coursePlaceInput'),
     courseWhenInput: $('courseWhenInput'),
     coursePreferenceInput: $('coursePreferenceInput'),
@@ -111,18 +153,44 @@
     els.courseStatusText.className = 'status' + (ok ? ' ok' : '');
   }
 
-  // 탭 전환
-  function showTab(course) {
-    els.replyTab.hidden = course;
-    els.courseTab.hidden = !course;
-    els.tabReplyBtn.classList.toggle('active', !course);
-    els.tabCourseBtn.classList.toggle('active', course);
-    els.tabReplyBtn.setAttribute('aria-pressed', course ? 'false' : 'true');
-    els.tabCourseBtn.setAttribute('aria-pressed', course ? 'true' : 'false');
+  function setSignalStatus(text, ok) {
+    els.signalStatusText.textContent = text || '';
+    els.signalStatusText.className = 'status' + (ok ? ' ok' : '');
   }
 
-  els.tabReplyBtn.addEventListener('click', function () { showTab(false); });
-  els.tabCourseBtn.addEventListener('click', function () { showTab(true); });
+  function setFirstStatus(text, ok) {
+    els.firstStatusText.textContent = text || '';
+    els.firstStatusText.className = 'status' + (ok ? ' ok' : '');
+  }
+
+  // 탭 전환 (답장 / 신호 판독 / 먼저 연락 / 데이트 코스)
+  var TABS = [
+    { btn: 'tabReplyBtn', panel: 'replyTab' },
+    { btn: 'tabSignalBtn', panel: 'signalTab' },
+    { btn: 'tabFirstBtn', panel: 'firstTab' },
+    { btn: 'tabCourseBtn', panel: 'courseTab' }
+  ];
+
+  function showTab(panelId) {
+    TABS.forEach(function (tab) {
+      var active = tab.panel === panelId;
+      els[tab.panel].hidden = !active;
+      els[tab.btn].classList.toggle('active', active);
+      els[tab.btn].setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  els.tabReplyBtn.addEventListener('click', function () { showTab('replyTab'); });
+  els.tabSignalBtn.addEventListener('click', function () { showTab('signalTab'); });
+  els.tabFirstBtn.addEventListener('click', function () { showTab('firstTab'); });
+  els.tabCourseBtn.addEventListener('click', function () { showTab('courseTab'); });
+
+  // 먼저 연락 탭: 상황에 맞는 입력 묶음만 보여준다.
+  function syncFirstFields() {
+    els.firstContactFields.hidden = settings.situation !== '첫 연락';
+    els.reconnectFields.hidden = settings.situation !== '재연락';
+    els.meetFields.hidden = settings.situation !== '약속 제안';
+  }
 
   // 칩 그룹: 클릭하면 settings에 반영하고 active 표시를 바꾼다.
   // stage처럼 두 탭에 같은 그룹이 있으면 양쪽 모두 함께 동기화된다.
@@ -143,6 +211,7 @@
       chip.addEventListener('click', function () {
         settings[key] = chip.getAttribute('data-value');
         if (key === 'provider') syncSettingsInputs();
+        if (key === 'situation') syncFirstFields();
         syncChips();
         saveSettings();
       });
@@ -237,9 +306,9 @@
   }
 
   // --- 캡처 ---
-  function renderCaptures() {
-    els.capturePreview.innerHTML = '';
-    captures.forEach(function (cap, index) {
+  function renderCaptureList(list, previewEl, noteEl, addBtn, renderAgain) {
+    previewEl.innerHTML = '';
+    list.forEach(function (cap, index) {
       var item = document.createElement('div');
       item.className = 'capture-item';
       var img = document.createElement('img');
@@ -251,17 +320,25 @@
       removeBtn.textContent = '삭제';
       removeBtn.setAttribute('aria-label', '캡처 ' + (index + 1) + ' 삭제');
       removeBtn.addEventListener('click', function () {
-        captures.splice(index, 1);
-        renderCaptures();
+        list.splice(index, 1);
+        renderAgain();
       });
       item.appendChild(img);
       item.appendChild(removeBtn);
-      els.capturePreview.appendChild(item);
+      previewEl.appendChild(item);
     });
-    els.captureNote.hidden = captures.length === 0;
-    els.captureAddBtn.textContent = captures.length >= core.MAX_CAPTURES
+    noteEl.hidden = list.length === 0;
+    addBtn.textContent = list.length >= core.MAX_CAPTURES
       ? '캡처 최대 ' + core.MAX_CAPTURES + '장'
-      : '캡처 올리기 (' + captures.length + '/' + core.MAX_CAPTURES + ')';
+      : '캡처 올리기 (' + list.length + '/' + core.MAX_CAPTURES + ')';
+  }
+
+  function renderCaptures() {
+    renderCaptureList(captures, els.capturePreview, els.captureNote, els.captureAddBtn, renderCaptures);
+  }
+
+  function renderSignalCaptures() {
+    renderCaptureList(signalCaptures, els.signalCapturePreview, els.signalCaptureNote, els.signalCaptureAddBtn, renderSignalCaptures);
   }
 
   // 이미지를 긴 변 MAX_IMAGE_EDGE 이하로 줄여 JPEG data URL로 만든다.
@@ -296,31 +373,44 @@
     });
   }
 
-  els.captureAddBtn.addEventListener('click', function () {
-    if (captures.length >= core.MAX_CAPTURES) {
-      setStatus('캡처는 최대 ' + core.MAX_CAPTURES + '장까지 올릴 수 있습니다.');
+  function handleCaptureAdd(list, inputEl, statusFn) {
+    if (list.length >= core.MAX_CAPTURES) {
+      statusFn('캡처는 최대 ' + core.MAX_CAPTURES + '장까지 올릴 수 있습니다.');
       return;
     }
-    els.captureInput.click();
-  });
+    inputEl.click();
+  }
 
-  els.captureInput.addEventListener('change', function () {
-    var files = Array.prototype.slice.call(els.captureInput.files || [])
+  function handleCaptureChange(list, inputEl, renderFn, statusFn) {
+    var files = Array.prototype.slice.call(inputEl.files || [])
       .filter(function (f) { return /^image\//.test(f.type); });
-    els.captureInput.value = '';
+    inputEl.value = '';
     if (!files.length) return;
-    var room = core.MAX_CAPTURES - captures.length;
+    var room = core.MAX_CAPTURES - list.length;
     if (files.length > room) {
-      setStatus('캡처는 최대 ' + core.MAX_CAPTURES + '장까지라 앞의 ' + room + '장만 올립니다.');
+      statusFn('캡처는 최대 ' + core.MAX_CAPTURES + '장까지라 앞의 ' + room + '장만 올립니다.');
       files = files.slice(0, room);
     }
     Promise.all(files.map(processImageFile)).then(function (processed) {
-      captures = captures.concat(processed);
-      renderCaptures();
-      setStatus('캡처 ' + processed.length + '장을 올렸습니다. 저장되지 않습니다.', true);
+      processed.forEach(function (cap) { list.push(cap); });
+      renderFn();
+      statusFn('캡처 ' + processed.length + '장을 올렸습니다. 저장되지 않습니다.', true);
     }).catch(function () {
-      setStatus('이미지를 처리하지 못했습니다. 다른 캡처로 시도하세요.');
+      statusFn('이미지를 처리하지 못했습니다. 다른 캡처로 시도하세요.');
     });
+  }
+
+  els.captureAddBtn.addEventListener('click', function () {
+    handleCaptureAdd(captures, els.captureInput, setStatus);
+  });
+  els.captureInput.addEventListener('change', function () {
+    handleCaptureChange(captures, els.captureInput, renderCaptures, setStatus);
+  });
+  els.signalCaptureAddBtn.addEventListener('click', function () {
+    handleCaptureAdd(signalCaptures, els.signalCaptureInput, setSignalStatus);
+  });
+  els.signalCaptureInput.addEventListener('change', function () {
+    handleCaptureChange(signalCaptures, els.signalCaptureInput, renderSignalCaptures, setSignalStatus);
   });
 
   // --- 답장 ---
@@ -449,6 +539,231 @@
     }).finally(function () {
       els.generateBtn.disabled = false;
       els.generateBtn.textContent = '답장 3안 만들기';
+    });
+  });
+
+  // --- 신호 판독 ---
+  function currentSignalPrompt() {
+    return core.buildSignalPrompt(
+      {
+        conversation: els.signalConversationInput.value,
+        stage: settings.stage,
+        captureCount: signalCaptures.length
+      },
+      RULES
+    );
+  }
+
+  function guardSignalInput() {
+    if (core.hasReplyInput(els.signalConversationInput.value, signalCaptures.length)) return true;
+    setSignalStatus('대화 내용을 입력하거나 대화 캡처를 먼저 올려주세요.');
+    els.signalConversationInput.focus();
+    return false;
+  }
+
+  els.copySignalPromptBtn.addEventListener('click', function () {
+    if (!guardSignalInput()) return;
+    copyText(currentSignalPrompt()).then(function () {
+      setSignalStatus(signalCaptures.length
+        ? '프롬프트를 복사했습니다. 캡처를 AI 채팅에 직접 첨부하고 프롬프트를 붙여넣으세요.'
+        : '프롬프트를 복사했습니다. 원하는 AI에 붙여넣으세요.', true);
+    }).catch(function () {
+      setSignalStatus('복사에 실패했습니다. 브라우저 권한을 확인하세요.');
+    });
+  });
+
+  function signalCard(title, items) {
+    if (!items.length) return null;
+    var card = document.createElement('article');
+    card.className = 'reply-card';
+    var head = document.createElement('div');
+    head.className = 'reply-head';
+    var label = document.createElement('span');
+    label.className = 'reply-tone';
+    label.textContent = title;
+    head.appendChild(label);
+    card.appendChild(head);
+    var ul = document.createElement('ul');
+    ul.className = 'signal-list';
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      li.textContent = item;
+      ul.appendChild(li);
+    });
+    card.appendChild(ul);
+    return card;
+  }
+
+  function renderSignal(parsed) {
+    els.signalResultsSection.hidden = false;
+    els.signalDetailList.innerHTML = '';
+    if (parsed.ok) {
+      els.signalRawFallback.hidden = true;
+      els.signalVerdictText.textContent = parsed.verdict;
+      [
+        signalCard('근거', parsed.evidence),
+        signalCard('반대 근거·주의', parsed.counter),
+        signalCard('다음 행동', parsed.nextAction ? [parsed.nextAction] : []),
+        signalCard('하지 말 것', parsed.avoid)
+      ].forEach(function (card) {
+        if (card) els.signalDetailList.appendChild(card);
+      });
+    } else {
+      els.signalVerdictText.textContent = '';
+      els.signalRawFallback.hidden = false;
+      els.signalRawText.textContent = parsed.raw;
+    }
+    els.signalResultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  els.copySignalRawBtn.addEventListener('click', function () {
+    copyText(els.signalRawText.textContent).then(function () {
+      setSignalStatus('원문을 복사했습니다.', true);
+    }).catch(function () {
+      setSignalStatus('복사에 실패했습니다.');
+    });
+  });
+
+  els.generateSignalBtn.addEventListener('click', function () {
+    if (!guardSignalInput()) return;
+    var apiSettings = apiSettingsOrWarn(setSignalStatus);
+    if (!apiSettings) return;
+    els.generateSignalBtn.disabled = true;
+    els.generateSignalBtn.textContent = '판독 중…';
+    setSignalStatus('');
+    var images = signalCaptures.map(function (cap) {
+      return { mediaType: cap.mediaType, data: cap.data };
+    });
+    core.callApi(apiSettings, currentSignalPrompt(), null, images).then(function (text) {
+      renderSignal(core.parseSignalResponse(text));
+      setSignalStatus('신호 판독을 만들었습니다. 단정이 아니니 반대 근거도 확인하세요.', true);
+    }).catch(function (err) {
+      setSignalStatus((err && err.message ? err.message : '호출에 실패했습니다.') + ' 프롬프트 복사로 대신할 수 있습니다.');
+    }).finally(function () {
+      els.generateSignalBtn.disabled = false;
+      els.generateSignalBtn.textContent = '신호 판독하기';
+    });
+  });
+
+  // --- 먼저 연락 (첫 연락 / 재연락 / 약속 제안) ---
+  function currentFirstPrompt() {
+    return core.buildFirstContactPrompt(
+      {
+        situation: settings.situation,
+        stage: settings.stage,
+        route: els.firstRouteInput.value,
+        common: els.firstCommonInput.value,
+        elapsed: els.reconnectElapsedInput.value,
+        lastSituation: els.reconnectLastInput.value,
+        newTopic: els.reconnectTopicInput.value,
+        placeActivity: els.meetPlaceInput.value,
+        dateOptions: els.meetOptionsInput.value
+      },
+      style(),
+      RULES
+    );
+  }
+
+  function guardFirstInput() {
+    if (settings.situation === '첫 연락' && !els.firstRouteInput.value.trim()) {
+      setFirstStatus('알게 된 경로를 먼저 입력하세요.');
+      els.firstRouteInput.focus();
+      return false;
+    }
+    if (settings.situation === '재연락' &&
+        !els.reconnectElapsedInput.value.trim() && !els.reconnectLastInput.value.trim()) {
+      setFirstStatus('마지막 대화 후 경과나 마지막 상황 중 하나는 입력하세요.');
+      els.reconnectElapsedInput.focus();
+      return false;
+    }
+    if (settings.situation === '약속 제안' &&
+        !els.meetPlaceInput.value.trim() && !els.meetOptionsInput.value.trim()) {
+      setFirstStatus('희망 장소·활동이나 날짜·시간 선택지 중 하나는 입력하세요.');
+      els.meetPlaceInput.focus();
+      return false;
+    }
+    return true;
+  }
+
+  els.copyFirstPromptBtn.addEventListener('click', function () {
+    if (!guardFirstInput()) return;
+    copyText(currentFirstPrompt()).then(function () {
+      setFirstStatus('프롬프트를 복사했습니다. 원하는 AI에 붙여넣으세요.', true);
+    }).catch(function () {
+      setFirstStatus('복사에 실패했습니다. 브라우저 권한을 확인하세요.');
+    });
+  });
+
+  function renderFirst(parsed) {
+    els.firstResultsSection.hidden = false;
+    els.firstResultsList.innerHTML = '';
+    if (parsed.ok) {
+      els.firstRawFallback.hidden = true;
+      parsed.messages.forEach(function (msg) {
+        var card = document.createElement('article');
+        card.className = 'reply-card';
+        var head = document.createElement('div');
+        head.className = 'reply-head';
+        var tone = document.createElement('span');
+        tone.className = 'reply-tone';
+        tone.textContent = msg.tone;
+        head.appendChild(tone);
+        head.appendChild(makeCopyBtn(msg.text, setFirstStatus));
+        var body = document.createElement('p');
+        body.className = 'reply-text';
+        body.textContent = msg.text;
+        card.appendChild(head);
+        card.appendChild(body);
+        if (msg.intent) {
+          var intent = document.createElement('p');
+          intent.className = 'reply-intent';
+          intent.textContent = msg.intent;
+          card.appendChild(intent);
+        }
+        els.firstResultsList.appendChild(card);
+      });
+      els.firstFollowUpCard.hidden = !parsed.followUp;
+      els.firstFollowUpText.textContent = parsed.followUp || '';
+    } else {
+      els.firstFollowUpCard.hidden = true;
+      els.firstRawFallback.hidden = false;
+      els.firstRawText.textContent = parsed.raw;
+    }
+    els.firstResultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  els.copyFollowUpBtn.addEventListener('click', function () {
+    copyText(els.firstFollowUpText.textContent).then(function () {
+      els.copyFollowUpBtn.textContent = '복사됨';
+      setTimeout(function () { els.copyFollowUpBtn.textContent = '복사'; }, 1500);
+    }).catch(function () {
+      setFirstStatus('복사에 실패했습니다.');
+    });
+  });
+
+  els.copyFirstRawBtn.addEventListener('click', function () {
+    copyText(els.firstRawText.textContent).then(function () {
+      setFirstStatus('원문을 복사했습니다.', true);
+    }).catch(function () {
+      setFirstStatus('복사에 실패했습니다.');
+    });
+  });
+
+  els.generateFirstBtn.addEventListener('click', function () {
+    if (!guardFirstInput()) return;
+    var apiSettings = apiSettingsOrWarn(setFirstStatus);
+    if (!apiSettings) return;
+    els.generateFirstBtn.disabled = true;
+    els.generateFirstBtn.textContent = '만드는 중…';
+    setFirstStatus('');
+    core.callApi(apiSettings, currentFirstPrompt()).then(function (text) {
+      renderFirst(core.parseFirstContactResponse(text));
+      setFirstStatus('문장 3안을 만들었습니다.', true);
+    }).catch(function (err) {
+      setFirstStatus((err && err.message ? err.message : '호출에 실패했습니다.') + ' 프롬프트 복사로 대신할 수 있습니다.');
+    }).finally(function () {
+      els.generateFirstBtn.disabled = false;
+      els.generateFirstBtn.textContent = '문장 3안 만들기';
     });
   });
 
@@ -590,7 +905,9 @@
   els.coursePlaceInput.value = settings.coursePlace || '';
   syncChips();
   syncSettingsInputs();
+  syncFirstFields();
   renderCaptures();
+  renderSignalCaptures();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

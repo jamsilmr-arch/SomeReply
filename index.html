@@ -8,11 +8,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header class="app-header">
-  <h1>썸답장 <span class="version">v1</span></h1>
+  <h1>썸답장 <span class="version">v2</span></h1>
   <button id="settingsToggle" type="button" class="ghost-btn" aria-expanded="false">API 설정</button>
 </header>
 
@@ -48,6 +48,8 @@
 
   <nav class="tabs" aria-label="기능 선택">
     <button id="tabReplyBtn" type="button" class="tab active" aria-pressed="true">답장</button>
+    <button id="tabSignalBtn" type="button" class="tab" aria-pressed="false">신호 판독</button>
+    <button id="tabFirstBtn" type="button" class="tab" aria-pressed="false">먼저 연락</button>
     <button id="tabCourseBtn" type="button" class="tab" aria-pressed="false">데이트 코스</button>
   </nav>
 
@@ -133,6 +135,158 @@
     </section>
   </div>
 
+
+  <div id="signalTab" hidden>
+    <section class="panel">
+      <div class="field">
+        <span class="field-label">대화 캡처 (선택, 최대 3장)</span>
+        <input id="signalCaptureInput" type="file" accept="image/*" multiple hidden>
+        <button id="signalCaptureAddBtn" type="button" class="ghost-btn capture-add">캡처 올리기</button>
+        <div id="signalCapturePreview" class="capture-preview"></div>
+        <p id="signalCaptureNote" class="note" hidden>캡처는 저장되지 않고, 판독할 때만 선택한 AI 제공자에게 전송됩니다. 프롬프트 복사를 쓸 때는 캡처를 AI 채팅에 직접 첨부하세요.</p>
+      </div>
+      <label class="field">
+        <span class="field-label">대화 내용</span>
+        <textarea id="signalConversationInput" rows="5" placeholder="대화를 붙여넣으세요 (캡처만 올려도 됩니다)"></textarea>
+      </label>
+      <div class="field">
+        <span class="field-label">관계 단계</span>
+        <div class="chips" data-group="stage">
+          <button type="button" class="chip" data-value="처음">처음</button>
+          <button type="button" class="chip" data-value="썸 초반">썸 초반</button>
+          <button type="button" class="chip" data-value="썸 후반">썸 후반</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="generateSignalBtn" type="button" class="primary-btn">신호 판독하기</button>
+        <button id="copySignalPromptBtn" type="button" class="ghost-btn">프롬프트 복사</button>
+      </div>
+      <p id="signalStatusText" class="status" role="status" aria-live="polite"></p>
+      <p class="note">판독은 단정이 아닙니다. 대화 일부만으로 상대 마음을 확정할 수 없으니, 근거와 반대 근거를 함께 보고 판단하세요.</p>
+    </section>
+
+    <section id="signalResultsSection" class="panel" hidden>
+      <h2>신호 판독</h2>
+      <div id="signalVerdictCard" class="reply-card">
+        <div class="reply-head">
+          <span class="reply-tone">판정</span>
+        </div>
+        <p id="signalVerdictText" class="reply-text"></p>
+        <p class="reply-intent">단정이 아니라 가능성입니다. 반대 근거도 함께 확인하세요.</p>
+      </div>
+      <div id="signalDetailList"></div>
+      <div id="signalRawFallback" hidden>
+        <p class="note">응답 형식을 해석하지 못해 원문을 그대로 보여줍니다.</p>
+        <pre id="signalRawText"></pre>
+        <button id="copySignalRawBtn" type="button" class="ghost-btn">원문 복사</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="firstTab" hidden>
+    <section class="panel">
+      <div class="field">
+        <span class="field-label">상황</span>
+        <div class="chips" data-group="situation">
+          <button type="button" class="chip" data-value="첫 연락">첫 연락</button>
+          <button type="button" class="chip" data-value="재연락">재연락</button>
+          <button type="button" class="chip" data-value="약속 제안">약속 제안</button>
+        </div>
+      </div>
+
+      <div id="firstContactFields">
+        <label class="field">
+          <span class="field-label">알게 된 경로</span>
+          <input id="firstRouteInput" type="text" autocomplete="off" placeholder="예: 소개팅, 모임, 번호 교환">
+        </label>
+        <label class="field">
+          <span class="field-label">공통점·상대 정보 (선택)</span>
+          <textarea id="firstCommonInput" rows="2" placeholder="예: 같은 취미, 상대가 좋아하는 것"></textarea>
+        </label>
+      </div>
+
+      <div id="reconnectFields" hidden>
+        <label class="field">
+          <span class="field-label">마지막 대화 후 경과</span>
+          <input id="reconnectElapsedInput" type="text" autocomplete="off" placeholder="예: 3일, 2주">
+        </label>
+        <label class="field">
+          <span class="field-label">마지막 상황</span>
+          <textarea id="reconnectLastInput" rows="2" placeholder="예: 읽씹, 단답으로 끝남, 약속 미뤄짐"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">새 소재 (선택)</span>
+          <input id="reconnectTopicInput" type="text" autocomplete="off" placeholder="예: 상대가 말했던 전시가 열림">
+        </label>
+      </div>
+
+      <div id="meetFields" hidden>
+        <label class="field">
+          <span class="field-label">희망 장소·활동</span>
+          <input id="meetPlaceInput" type="text" autocomplete="off" placeholder="예: 잠실 카페, 전시 보러 가기">
+        </label>
+        <label class="field">
+          <span class="field-label">날짜·시간 선택지</span>
+          <input id="meetOptionsInput" type="text" autocomplete="off" placeholder="예: 토요일 오후 2시 / 일요일 오후 3시">
+        </label>
+      </div>
+
+      <div class="field">
+        <span class="field-label">관계 단계</span>
+        <div class="chips" data-group="stage">
+          <button type="button" class="chip" data-value="처음">처음</button>
+          <button type="button" class="chip" data-value="썸 초반">썸 초반</button>
+          <button type="button" class="chip" data-value="썸 후반">썸 후반</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">내 말투</span>
+        <div class="chips" data-group="tone">
+          <button type="button" class="chip" data-value="존댓말">존댓말</button>
+          <button type="button" class="chip" data-value="반말">반말</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">ㅋㅋ·이모티콘</span>
+        <div class="chips" data-group="laugh">
+          <button type="button" class="chip" data-value="없음">없음</button>
+          <button type="button" class="chip" data-value="가끔">가끔</button>
+          <button type="button" class="chip" data-value="자주">자주</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">문장 길이</span>
+        <div class="chips" data-group="length">
+          <button type="button" class="chip" data-value="짧게">짧게</button>
+          <button type="button" class="chip" data-value="보통">보통</button>
+          <button type="button" class="chip" data-value="길게">길게</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="generateFirstBtn" type="button" class="primary-btn">문장 3안 만들기</button>
+        <button id="copyFirstPromptBtn" type="button" class="ghost-btn">프롬프트 복사</button>
+      </div>
+      <p id="firstStatusText" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="firstResultsSection" class="panel" hidden>
+      <h2>문장 3안</h2>
+      <div id="firstResultsList"></div>
+      <div id="firstFollowUpCard" class="reply-card" hidden>
+        <div class="reply-head">
+          <span class="reply-tone">거절·미루기 후속</span>
+          <button id="copyFollowUpBtn" type="button" class="copy-btn">복사</button>
+        </div>
+        <p id="firstFollowUpText" class="reply-text"></p>
+      </div>
+      <div id="firstRawFallback" hidden>
+        <p class="note">응답 형식을 해석하지 못해 원문을 그대로 보여줍니다.</p>
+        <pre id="firstRawText"></pre>
+        <button id="copyFirstRawBtn" type="button" class="ghost-btn">원문 복사</button>
+      </div>
+    </section>
+  </div>
+
   <div id="courseTab" hidden>
     <section class="panel">
       <label class="field">
@@ -207,10 +361,10 @@
   </div>
 </main>
 
-<footer class="app-footer">썸답장 v1</footer>
+<footer class="app-footer">썸답장 v2</footer>
 
-<script src="rules.js?v=1"></script>
-<script src="core.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="rules.js?v=2"></script>
+<script src="core.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
