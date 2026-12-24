@@ -27,7 +27,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
   await ok('규칙 전부가 프롬프트에 들어간다', () => {
     const p = core.buildPrompt(baseInput, baseStyle, RULES);
     RULES.forEach(r => assert(p.includes(r), '규칙 누락: ' + r));
-    assert.strictEqual(RULES.length, 16);
+    assert.strictEqual(RULES.length, 20);
   });
 
   await ok('설정 극단값 변경 시 프롬프트가 실제로 바뀐다 (말투·ㅋㅋ·길이·목적·단계)', () => {
@@ -170,16 +170,16 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('버전 일치: 표시 v2 = 자산 ?v=2 = 캐시 some-reply-v2, 설정 키는 기존 유지', () => {
+  await ok('버전 일치: 표시 v3 = 자산 ?v=3 = 캐시 some-reply-v3, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-    assert(html.includes('썸답장 <span class="version">v2</span>'));
-    assert(html.includes('썸답장 v2'));
-    ['styles.css?v=2', 'rules.js?v=2', 'core.js?v=2', 'app.js?v=2'].forEach(a => assert(html.includes(a), a));
-    ['styles.css?v=2', 'rules.js?v=2', 'core.js?v=2', 'app.js?v=2'].forEach(a => assert(sw.includes(a), 'sw ' + a));
-    assert(sw.includes("some-reply-v2"));
-    assert.strictEqual(core.VERSION, 'v2');
+    assert(html.includes('썸답장 <span class="version">v3</span>'));
+    assert(html.includes('썸답장 v3'));
+    ['styles.css?v=3', 'rules.js?v=3', 'core.js?v=3', 'app.js?v=3'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=3', 'rules.js?v=3', 'core.js?v=3', 'app.js?v=3'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v3"));
+    assert.strictEqual(core.VERSION, 'v3');
     // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
     assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
@@ -393,6 +393,61 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     ].forEach(s => assert(p.includes(s), '규칙 누락: ' + s));
     assert(!p.includes('질문 하나로 끝내'), '옛 "질문 하나로 끝내기" 규칙이 남아 있다');
     assert(!RULES.join(' ').includes('질문 하나로 끝내'));
+  });
+
+  await ok('위아맨 규칙 1~14 핵심 문구가 병합됐고 금지 전술 지시는 없다', () => {
+    const p = core.buildPrompt(baseInput, baseStyle, RULES);
+    [
+      '묻지 않은 일상을 실시간으로 중계하지 않는다',        // 위아맨 1
+      '한 가지로 정리한다',                                // 위아맨 1
+      '기분이 안 좋아 보이면 한 번만 가볍게 확인',          // 위아맨 2
+      '취향이 갈리면 전부 양보하지 말고',                    // 위아맨 3
+      '내 후보를 하나 제시한 뒤 상대 의견',                  // 위아맨 3
+      '거절해도 된다는 출구를 함께 제시',                    // 위아맨 4
+      '다른 수단(인스타 등)으로 연락처를 다시 요구하지',     // 위아맨 4
+      '취했거나 피곤해 보이거나 반응이 없으면 제안을 하지 않고', // 위아맨 5
+      '새 주제를 두 개 이상 열지 않는다',                    // 위아맨 6
+      '신상 질문은 몰아서 하지 말고',                        // 위아맨 6
+      '장난을 쓸 때는 호감이나 관심을 함께',                 // 위아맨 7
+      '성적 농담과 외모 비하 장난은 쓰지 않는다',            // 위아맨 7
+      '서운함을 전할 때는 추궁하거나 논리로 따지지 말고',     // 위아맨 8
+      '다시 얘기할 시점을 함께 알린다',                      // 위아맨 8
+      '생색내거나 대가를 기대하는 표현을 붙이지 않으며',      // 위아맨 9
+      '도움은 구체적인 제안 하나로',                         // 위아맨 9
+      '오프라인 만남 직후 첫 연락은 그날 나눈 소재 하나만',   // 위아맨 10
+      '고백과 약속 제안을 한 번에 넣지 않는다',              // 위아맨 10
+      '소개팅 앱 첫 메시지는 인사와 상대 프로필 소재 하나',   // 위아맨 11
+      '처음부터 연락처를 요구하지 않는다',                   // 위아맨 11
+      '선호를 속뜻으로 단정하거나 부정하지 않고',            // 위아맨 12
+      '간접 신호 하나로 호감·이별을 단정하지 않는다',        // 위아맨 12
+      '대안 없이 반복 거절되면 더 제안하지 않는다',          // 위아맨 13
+      '정정하거나 사과하는 후속 메시지도 연달아 보내지 않는다' // 위아맨 14
+    ].forEach(t => assert(p.includes(t), '위아맨 규칙 누락: ' + t));
+    // 채택하지 않은 전술은 지시 형태로 들어가면 안 된다
+    ['칼답 말고', '텀을 두', '60~70%', '미스터리', '일부만 줘', '거리 두어 기다리게']
+      .forEach(t => assert(!p.includes(t), '금지 전술 지시가 들어갔다: ' + t));
+    assert(p.includes('답장을 일부러 늦추지 않는다'), '기존 규칙 12와 충돌하면 안 된다');
+    assert(p.includes('감춰 궁금하게 만드는 방식도 쓰지 않는다'));
+  });
+
+  await ok('위아맨 규칙이 쓰이는 탭 프롬프트에 반영된다', () => {
+    const signal = core.buildSignalPrompt({ conversation: '상대: ㅇㅇ', stage: '썸 초반' }, RULES);
+    assert(signal.includes('속뜻으로 단정하거나 부정하지 마라'), '판독: 위아맨 12');
+    assert(signal.includes('제안 중단을 권해라'), '판독: 위아맨 5');
+    assert(signal.includes('추가 제안을 멈추라고 권해라'), '판독: 위아맨 13');
+    const first = core.buildFirstContactPrompt(
+      { situation: '첫 연락', stage: '처음', route: '소개팅 앱' }, baseStyle, RULES);
+    assert(first.includes('소개팅 앱 첫 메시지라면'), '먼저 연락: 위아맨 11');
+    assert(first.includes('프로필 소재 하나로 짧게 열어라'));
+    const re = core.buildFirstContactPrompt(
+      { situation: '재연락', stage: '썸 초반', elapsed: '어제 만남' }, baseStyle, RULES);
+    assert(re.includes('오프라인 만남 직후 첫 연락이라면'), '먼저 연락: 위아맨 10');
+    assert(re.includes('고백과 다음 약속 제안을 한 번에 넣지 마라'));
+    const appt = core.buildFirstContactPrompt(
+      { situation: '약속 제안', stage: '썸 초반', placeActivity: '카페', dateOptions: '토 2시' }, baseStyle, RULES);
+    assert(appt.includes('거절해도 된다는 출구를 함께 제시해라'), '약속: 위아맨 4');
+    assert(appt.includes('다른 수단으로 연락처를 다시 요구하는 문장은 만들지 마라'));
+    assert(appt.includes('반복 거절된 정황이면 더 제안하지 말고'), '약속: 위아맨 13');
   });
 
   await ok('신호 판독 프롬프트: 대화·단계·캡처·단정 금지·퍼센트 금지 반영', () => {
