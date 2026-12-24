@@ -24,7 +24,8 @@ body {
 .panel h2 { font-size: 16px; margin: 0 0 12px; }
 .field { display: block; margin-bottom: 14px; }
 .field-label { display: block; font-size: 13px; color: #b9b9c4; margin-bottom: 7px; font-weight: 600; }
-textarea, input[type="text"], input[type="password"], input[type="url"] {
+textarea, input[type="text"], input[type="password"], input[type="url"],
+input[type="date"], select {
   width: 100%; background: #0f0f14; color: #f2f2f5;
   border: 1px solid #2c2c37; border-radius: 10px;
   padding: 11px 12px; font-size: 15px; font-family: inherit; resize: vertical;
@@ -129,3 +130,28 @@ pre {
 .food-category { align-self: flex-start; font-weight: 700; padding: 7px 14px; }
 .food-chips { gap: 6px; }
 .food-chips .chip { padding: 7px 11px; font-size: 13px; max-width: 100%; }
+
+/* v6: 방문 기록 + 코스 추천 메뉴 */
+.course-menu-note { margin: 0 0 12px; }
+.course-menus {
+  font-size: 14px; color: #ffd9de; line-height: 1.55;
+  margin: 9px 0 0; word-break: break-word;
+}
+.record-btn { border: 0; cursor: pointer; font-family: inherit; }
+.record-btn.danger { color: #ff8a96; }
+.visit-note { margin: 0 0 14px; }
+.visit-form-row { display: flex; gap: 10px; }
+.visit-form-row .field { flex: 1; min-width: 0; }
+.star-row { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.star-btn {
+  background: transparent; border: 0; color: #3a3a47;
+  font-size: 30px; line-height: 1; padding: 2px 3px; cursor: pointer;
+  font-family: inherit; min-width: 0;
+}
+.star-btn.active { color: #ffb340; }
+.visit-rating-text { font-size: 14px; color: #b9b9c4; margin-left: 8px; white-space: nowrap; }
+.visit-controls { display: flex; flex-direction: column; margin-top: 18px; }
+.visit-stars { font-size: 13px; color: #ffb340; white-space: nowrap; font-weight: 700; }
+.visit-card .reply-head { align-items: flex-start; }
+select { appearance: auto; max-width: 100%; }
+input[type="date"] { max-width: 100%; }

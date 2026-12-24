@@ -8,12 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="app-header">
   <div class="app-title">
-    <h1>Signal Note <span class="version">v5</span></h1>
+    <h1>Signal Note <span class="version">v6</span></h1>
     <p class="app-subtitle">답장·신호 판독·먼저 연락·데이트 코스</p>
   </div>
   <button id="settingsToggle" type="button" class="ghost-btn" aria-expanded="false">API 설정</button>
@@ -404,6 +404,7 @@
 
     <section id="courseResultsSection" class="panel" hidden>
       <h2>데이트 코스</h2>
+      <p class="note course-menu-note">추천 메뉴는 AI 제안입니다. 메뉴는 방문 전 지도·후기로 확인하세요.</p>
       <div id="courseResultsList"></div>
       <p id="courseBackup" class="course-backup" hidden></p>
       <div id="courseProposalCard" class="reply-card" hidden>
@@ -419,13 +420,80 @@
         <button id="copyCourseRawBtn" type="button" class="ghost-btn">원문 복사</button>
       </div>
     </section>
+
+    <section id="visitSection" class="panel">
+      <h2>방문 기록</h2>
+      <p class="note visit-note">다녀온 식당의 별점과 맛있었던 메뉴를 남겨두면, 다음 코스 만들 때 별점 높은 곳은 재방문 후보로, 낮은 곳은 제외해서 반영합니다. 기록은 이 기기에만 저장됩니다.</p>
+      <label class="field">
+        <span class="field-label">식당명</span>
+        <input id="visitNameInput" type="text" autocomplete="off" placeholder="예: 잠실 고깃집">
+      </label>
+      <div class="visit-form-row">
+        <label class="field">
+          <span class="field-label">지역</span>
+          <input id="visitAreaInput" type="text" autocomplete="off" placeholder="예: 잠실">
+        </label>
+        <label class="field">
+          <span class="field-label">방문일</span>
+          <input id="visitDateInput" type="date">
+        </label>
+      </div>
+      <div class="field">
+        <span class="field-label">별점</span>
+        <div class="star-row" role="group" aria-label="별점 선택">
+          <button type="button" class="star-btn" data-rating="1" aria-label="1점" aria-pressed="false">★</button>
+          <button type="button" class="star-btn" data-rating="2" aria-label="2점" aria-pressed="false">★</button>
+          <button type="button" class="star-btn" data-rating="3" aria-label="3점" aria-pressed="false">★</button>
+          <button type="button" class="star-btn" data-rating="4" aria-label="4점" aria-pressed="false">★</button>
+          <button type="button" class="star-btn" data-rating="5" aria-label="5점" aria-pressed="false">★</button>
+          <span id="visitRatingText" class="visit-rating-text">5점</span>
+        </div>
+      </div>
+      <label class="field">
+        <span class="field-label">음식 종류</span>
+        <select id="visitFoodSelect"></select>
+      </label>
+      <label class="field">
+        <span class="field-label">맛있었던 메뉴 (쉼표로 구분)</span>
+        <input id="visitMenusInput" type="text" autocomplete="off" placeholder="예: 삼겹살, 된장찌개">
+      </label>
+      <label class="field">
+        <span class="field-label">메모 (선택)</span>
+        <textarea id="visitMemoInput" rows="2" placeholder="예: 분위기 조용함, 웨이팅 20분"></textarea>
+      </label>
+      <div class="actions">
+        <button id="visitSaveBtn" type="button" class="primary-btn">기록 저장</button>
+        <button id="visitResetBtn" type="button" class="ghost-btn">초기화</button>
+      </div>
+      <p id="visitStatusText" class="status" role="status" aria-live="polite"></p>
+
+      <div class="visit-controls">
+        <label class="field">
+          <span class="field-label">검색</span>
+          <input id="visitSearchInput" type="text" autocomplete="off" placeholder="식당명·지역·메뉴·메모">
+        </label>
+        <label class="field">
+          <span class="field-label">음식 종류 필터</span>
+          <select id="visitFoodFilter"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">정렬</span>
+          <select id="visitSortSelect">
+            <option value="recent">최신순</option>
+            <option value="rating">별점순</option>
+          </select>
+        </label>
+      </div>
+      <p id="visitEmpty" class="note">아직 방문 기록이 없습니다. 다녀온 식당을 기록해보세요.</p>
+      <div id="visitList"></div>
+    </section>
   </div>
 </main>
 
-<footer class="app-footer">Signal Note v5</footer>
+<footer class="app-footer">Signal Note v6</footer>
 
-<script src="rules.js?v=5"></script>
-<script src="core.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="rules.js?v=6"></script>
+<script src="core.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

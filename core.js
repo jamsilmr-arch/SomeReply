@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = 'v5';
+  var VERSION = 'v6';
 
   // 기본 모델 (2026-12 검색 확인, 설정 화면에서 편집 가능)
   var DEFAULT_MODELS = {
@@ -69,6 +69,107 @@
     });
     next.push(value);
     return normalizeFoodSelection(next);
+  }
+
+  // --- 방문 식당 기록 ---
+  // 기록 형태: { id, name, area, date, rating(1~5), menus[], memo, food }
+  // food는 FOOD_OPTIONS 중 하나(대분류 또는 세부) 또는 ''(선택 안 함).
+  // 상대 정보는 기록에 넣지 않는다.
+  function parseMenuList(value) {
+    var list = Array.isArray(value) ? value : String(value || '').split(/[,\n]/);
+    var seen = {};
+    var out = [];
+    list.forEach(function (item) {
+      var menu = String(item || '').trim();
+      if (menu && !seen[menu]) { seen[menu] = true; out.push(menu); }
+    });
+    return out;
+  }
+
+  function normalizeVisitRecord(record) {
+    if (!record || typeof record !== 'object') return null;
+    var name = String(record.name || '').trim();
+    if (!name) return null;
+    var rating = Math.round(Number(record.rating) || 0);
+    rating = Math.max(1, Math.min(5, rating || 5));
+    var date = String(record.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = '';
+    return {
+      id: String(record.id || '').trim() || ('v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
+      name: name,
+      area: String(record.area || '').trim(),
+      date: date,
+      rating: rating,
+      menus: parseMenuList(record.menus),
+      memo: String(record.memo || '').trim(),
+      food: FOOD_OPTIONS.indexOf(record.food) !== -1 ? record.food : ''
+    };
+  }
+
+  function normalizeVisits(values) {
+    var seen = {};
+    return (Array.isArray(values) ? values : [])
+      .map(normalizeVisitRecord)
+      .filter(function (record) {
+        if (!record || seen[record.id]) return false;
+        seen[record.id] = true;
+        return true;
+      });
+  }
+
+  // 같은 id면 교체(수정), 없으면 추가. 원본 배열은 바꾸지 않는다.
+  function upsertVisit(visits, record) {
+    var normalized = normalizeVisitRecord(record);
+    var list = normalizeVisits(visits);
+    if (!normalized) return list;
+    var index = -1;
+    list.forEach(function (item, i) { if (item.id === normalized.id) index = i; });
+    if (index === -1) list.push(normalized);
+    else list[index] = normalized;
+    return list;
+  }
+
+  function deleteVisit(visits, id) {
+    return normalizeVisits(visits).filter(function (item) { return item.id !== id; });
+  }
+
+  // sort: 'recent'(최신순, 기본) 또는 'rating'(별점순, 같으면 최신순)
+  function sortVisits(visits, sort) {
+    return normalizeVisits(visits).sort(function (a, b) {
+      if (sort === 'rating' && b.rating !== a.rating) return b.rating - a.rating;
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.rating - a.rating;
+    });
+  }
+
+  // options: { query, food } — 검색은 식당명·지역·메뉴·메모, 음식 필터는
+  // 대분류면 그 그룹 전체, 세부면 정확히 일치하는 기록만 남긴다.
+  function filterVisits(visits, options) {
+    options = options || {};
+    var query = String(options.query || '').trim().toLowerCase();
+    var food = FOOD_OPTIONS.indexOf(options.food) !== -1 ? options.food : '';
+    return normalizeVisits(visits).filter(function (record) {
+      if (food) {
+        var matchesFood = food.indexOf(' ') === -1
+          ? record.food === food || record.food.indexOf(food + ' ') === 0
+          : record.food === food;
+        if (!matchesFood) return false;
+      }
+      if (!query) return true;
+      var haystack = [record.name, record.area, record.food, record.memo]
+        .concat(record.menus).join(' ').toLowerCase();
+      return haystack.indexOf(query) !== -1;
+    });
+  }
+
+  function visitLine(record) {
+    var parts = [record.name];
+    var detail = [];
+    if (record.area) detail.push(record.area);
+    if (record.food) detail.push(record.food);
+    detail.push('별점 ' + record.rating + '점');
+    if (record.menus.length) detail.push('맛있었던 메뉴: ' + record.menus.join(', '));
+    return '- ' + parts.join('') + ' (' + detail.join(', ') + ')';
   }
 
   // 캡처 기본값: 최대 3장, 긴 변 1568px로 줄여 JPEG로 전송한다.
@@ -158,7 +259,7 @@
     return lines.join('\n');
   }
 
-  // input: { place, when, stage, budget, mood, foods, preference }
+  // input: { place, when, stage, budget, mood, foods, preference, visits }
   // style: { tone, laugh, length } — 제안 멘트 말투에 쓴다.
   function buildCoursePrompt(input, style) {
     input = input || {};
@@ -194,10 +295,28 @@
     }
     lines.push('7. 비가 오거나 예약에 실패했을 때의 대안을 한 줄로 넣어라.');
     lines.push('8. 상대에게 보낼 제안 멘트를 1개 만들어라. 말투는 ' + (style.tone || '존댓말') + ', ' + laughGuide(style.laugh) + ', 길이는 ' + lengthGuide(style.length) + '. 부담 주지 말고 선택지를 주는 식으로 써라.');
+    lines.push('9. 식사·카페·디저트·술 장소마다 그곳에서 먹어봐야 할 대표 메뉴를 menus에 2~3개 넣어라. 카페·디저트 장소는 대표 음료·디저트를 넣어라. 산책·전시처럼 먹는 장소가 아니면 menus는 빈 배열로 둬라. 실제 메뉴가 확실하지 않으면 단정하지 말고 그 음식 종류의 대표 메뉴로 적고, 가격은 쓰지 마라.');
+    var visits = normalizeVisits(input.visits);
+    var highVisits = sortVisits(visits.filter(function (v) { return v.rating >= 4; }), 'rating').slice(0, 10);
+    var lowVisits = sortVisits(visits.filter(function (v) { return v.rating <= 2; }), 'recent').slice(0, 10);
+    if (highVisits.length || lowVisits.length) {
+      lines.push('');
+      lines.push('[방문 기록]');
+      if (highVisits.length) {
+        lines.push('별점 높은 방문 기록 (재방문 후보):');
+        highVisits.forEach(function (v) { lines.push(visitLine(v)); });
+        lines.push('위 기록은 지역·음식 종류·예산 조건에 맞을 때만 재방문 후보로 고려해라. 조건에 안 맞으면 억지로 넣지 말고, 새 장소와 섞어 구성해도 된다. 재방문 후보를 넣을 때는 맛있었던 메뉴를 menus에 우선 넣어라.');
+      }
+      if (lowVisits.length) {
+        lines.push('별점 낮은 방문 기록 (제외):');
+        lowVisits.forEach(function (v) { lines.push(visitLine(v)); });
+        lines.push('위 기록의 식당은 코스에 넣지 마라.');
+      }
+    }
     lines.push('');
     lines.push('[출력 형식]');
     lines.push('설명 없이 아래 JSON만 출력해라. 코드 블록 표시도 붙이지 마라.');
-    lines.push('{"course":[{"order":1,"name":"장소 후보 이름 또는 유형","type":"장소 유형","duration":"예상 소요 시간","move":"다음 장소까지 이동 방법","why":"왜 이 순서인지 한 줄"}],"backup":"비·예약 실패 시 대안 한 줄","proposal":"상대에게 보낼 제안 멘트"}');
+    lines.push('{"course":[{"order":1,"name":"장소 후보 이름 또는 유형","type":"장소 유형","duration":"예상 소요 시간","move":"다음 장소까지 이동 방법","why":"왜 이 순서인지 한 줄","menus":["먹어봐야 할 메뉴 1","먹어봐야 할 메뉴 2"]}],"backup":"비·예약 실패 시 대안 한 줄","proposal":"상대에게 보낼 제안 멘트"}');
     lines.push('course는 3~5곳으로 구성한다. 마지막 장소의 move는 비워도 된다.');
     return lines.join('\n');
   }
@@ -260,7 +379,8 @@
                 type: str(p.type) || str(p.category),
                 duration: str(p.duration) || str(p.time),
                 move: str(p.move) || str(p.transport),
-                why: str(p.why) || str(p.reason)
+                why: str(p.why) || str(p.reason),
+                menus: parseMenuList(p.menus || p.recommendedMenus || p.menu || p.signatureMenus).slice(0, 3)
               };
             })
             .sort(function (a, b) { return a.order - b.order; });
@@ -606,6 +726,13 @@
     FOOD_OPTIONS: FOOD_OPTIONS,
     normalizeFoodSelection: normalizeFoodSelection,
     toggleFoodSelection: toggleFoodSelection,
+    parseMenuList: parseMenuList,
+    normalizeVisitRecord: normalizeVisitRecord,
+    normalizeVisits: normalizeVisits,
+    upsertVisit: upsertVisit,
+    deleteVisit: deleteVisit,
+    sortVisits: sortVisits,
+    filterVisits: filterVisits,
     MAX_CAPTURES: MAX_CAPTURES,
     MAX_IMAGE_EDGE: MAX_IMAGE_EDGE,
     IMAGE_JPEG_QUALITY: IMAGE_JPEG_QUALITY,

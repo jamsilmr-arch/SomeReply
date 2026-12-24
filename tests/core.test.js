@@ -170,7 +170,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('이름·버전 일치: Signal Note v5 = 자산 ?v=5 = 캐시 some-reply-v5, 설정 키는 기존 유지', () => {
+  await ok('이름·버전 일치: Signal Note v6 = 자산 ?v=6 = 캐시 some-reply-v6, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
@@ -178,17 +178,17 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
     const oldName = '썸' + '답장';
     assert(html.includes('<title>Signal Note</title>'));
-    assert(html.includes('Signal Note <span class="version">v5</span>'));
-    assert(html.includes('Signal Note v5'));
+    assert(html.includes('Signal Note <span class="version">v6</span>'));
+    assert(html.includes('Signal Note v6'));
     assert(html.includes('답장·신호 판독·먼저 연락·데이트 코스'));
     assert.strictEqual(manifest.name, 'Signal Note');
     assert.strictEqual(manifest.short_name, 'Signal Note');
     assert(readme.startsWith('# Signal Note (SomeReply)'));
     [html, sw, app, readme, JSON.stringify(manifest)].forEach(t => assert(!t.includes(oldName), '옛 이름 잔존'));
-    ['styles.css?v=5', 'rules.js?v=5', 'core.js?v=5', 'app.js?v=5'].forEach(a => assert(html.includes(a), a));
-    ['styles.css?v=5', 'rules.js?v=5', 'core.js?v=5', 'app.js?v=5'].forEach(a => assert(sw.includes(a), 'sw ' + a));
-    assert(sw.includes("some-reply-v5"));
-    assert.strictEqual(core.VERSION, 'v5');
+    ['styles.css?v=6', 'rules.js?v=6', 'core.js?v=6', 'app.js?v=6'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=6', 'rules.js?v=6', 'core.js?v=6', 'app.js?v=6'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v6"));
+    assert.strictEqual(core.VERSION, 'v6');
     // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
     assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
@@ -196,8 +196,9 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
   await ok('메시지·맥락·캡처·취향은 localStorage에 저장되지 않는다 (코드 감사)', () => {
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
     const setItemLines = app.split('\n').filter(l => l.includes('setItem'));
-    assert.strictEqual(setItemLines.length, 1);
-    assert(setItemLines[0].includes('settings'));
+    assert.strictEqual(setItemLines.length, 2, '저장은 설정과 방문 기록뿐이어야 한다: ' + setItemLines.join(' / '));
+    assert(setItemLines.some(l => l.includes('STORAGE_KEY') && l.includes('settings')));
+    assert(setItemLines.some(l => l.includes('VISITS_KEY') && l.includes('visits')));
     // settings 객체에 message/context/preference/capture 필드가 없어야 한다
     const defaultsBlock = app.split('function loadSettings')[0].split('var defaults')[1];
     assert(!/message\s*:/.test(defaultsBlock));
@@ -677,6 +678,156 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     // 가장 긴 라벨 "데이트 코스"(6자) 13px 기준 약 62px + letter-spacing 보정으로 수용 가능
     const perTab = (320 - 32 - 10 - 12) / 4;
     assert(perTab >= 62, '탭당 폭 부족: ' + perTab);
+  });
+
+  await ok('방문 기록 정규화: 별점 범위·메뉴 복수·음식 종류·날짜 검증', () => {
+    const r = core.normalizeVisitRecord({
+      id: 'a1', name: ' 잠실 고깃집 ', area: '잠실', date: '2026-12-20', rating: 9,
+      menus: '삼겹살, 된장찌개\n삼겹살', memo: '조용함', food: '한식 고기·구이'
+    });
+    assert.strictEqual(r.name, '잠실 고깃집');
+    assert.strictEqual(r.rating, 5, '별점은 5 이하로 제한');
+    assert.deepStrictEqual(r.menus, ['삼겹살', '된장찌개'], '메뉴 복수 입력·중복 제거');
+    assert.strictEqual(r.food, '한식 고기·구이');
+    assert.strictEqual(core.normalizeVisitRecord({ name: 'x', rating: 0 }).rating, 5);
+    assert.strictEqual(core.normalizeVisitRecord({ name: 'x', rating: -3 }).rating, 1);
+    assert.strictEqual(core.normalizeVisitRecord({ name: '  ' }), null, '식당명 없으면 기록 불가');
+    assert.strictEqual(core.normalizeVisitRecord({ name: 'x', date: '어제' }).date, '');
+    assert.strictEqual(core.normalizeVisitRecord({ name: 'x', food: '없는음식' }).food, '');
+    assert.deepStrictEqual(core.parseMenuList(['a', ' a ', '', 'b']), ['a', 'b']);
+    // 저장 복원: JSON 왕복 후에도 그대로, 중복 id·무효 기록 제거
+    const restored = core.normalizeVisits(JSON.parse(JSON.stringify([r, r, { name: '' }, null])));
+    assert.strictEqual(restored.length, 1);
+    assert.deepStrictEqual(restored[0], r);
+  });
+
+  await ok('방문 기록 CRUD·정렬·필터·검색', () => {
+    let visits = [];
+    visits = core.upsertVisit(visits, { id: 'a', name: '고깃집', area: '잠실', date: '2026-12-20', rating: 5, menus: ['삼겹살'], food: '한식 고기·구이' });
+    visits = core.upsertVisit(visits, { id: 'b', name: '라멘집', area: '성수', date: '2026-12-24', rating: 2, menus: ['돈코츠'], food: '일식 라멘·우동', memo: '짰음' });
+    visits = core.upsertVisit(visits, { id: 'c', name: '카페', area: '잠실', date: '2026-12-24', rating: 4, menus: ['바스크 치즈케이크'], food: '기타 카페·디저트 중심' });
+    assert.strictEqual(visits.length, 3);
+    // 수정: 같은 id면 교체되고 개수는 그대로
+    visits = core.upsertVisit(visits, { id: 'b', name: '라멘집', area: '성수', date: '2026-12-24', rating: 3, menus: ['돈코츠', '교자'], food: '일식 라멘·우동' });
+    assert.strictEqual(visits.length, 3);
+    assert.strictEqual(visits.find(v => v.id === 'b').rating, 3);
+    // 정렬
+    assert.deepStrictEqual(core.sortVisits(visits, 'recent').map(v => v.id), ['c', 'b', 'a'], '최신순, 같은 날은 별점순');
+    assert.deepStrictEqual(core.sortVisits(visits, 'rating').map(v => v.id), ['a', 'c', 'b'], '별점순');
+    // 음식 필터: 대분류는 그룹 전체, 세부는 정확히 일치
+    assert.deepStrictEqual(core.filterVisits(visits, { food: '한식' }).map(v => v.id), ['a']);
+    assert.deepStrictEqual(core.filterVisits(visits, { food: '일식 라멘·우동' }).map(v => v.id), ['b']);
+    assert.strictEqual(core.filterVisits(visits, { food: '일식 스시·오마카세' }).length, 0);
+    // 검색: 식당명·지역·메뉴·메모
+    assert.deepStrictEqual(core.filterVisits(visits, { query: '잠실' }).map(v => v.id).sort(), ['a', 'c']);
+    assert.deepStrictEqual(core.filterVisits(visits, { query: '치즈케이크' }).map(v => v.id), ['c']);
+    assert.deepStrictEqual(core.filterVisits(visits, { query: '교자' }).map(v => v.id), ['b']);
+    assert.strictEqual(core.filterVisits(visits, { query: '없는것' }).length, 0);
+    assert.strictEqual(core.filterVisits(visits, {}).length, 3);
+    // 삭제
+    visits = core.deleteVisit(visits, 'b');
+    assert.deepStrictEqual(visits.map(v => v.id), ['a', 'c']);
+    assert.strictEqual(core.deleteVisit(visits, '없는id').length, 2);
+  });
+
+  await ok('코스 프롬프트 방문 기록 반영: 높은 별점 후보·낮은 별점 제외·기록 없음', () => {
+    const visits = [
+      { id: 'a', name: '잠실 고깃집', area: '잠실', date: '2026-12-20', rating: 5, menus: ['삼겹살'], food: '한식 고기·구이' },
+      { id: 'b', name: '성수 라멘집', area: '성수', date: '2026-12-21', rating: 1, menus: [], food: '일식 라멘·우동' },
+      { id: 'c', name: '보통 식당', area: '잠실', date: '2026-12-22', rating: 3, menus: [], food: '양식' }
+    ];
+    const p = core.buildCoursePrompt({ ...baseCourse, visits }, baseStyle);
+    assert(p.includes('[방문 기록]'));
+    assert(p.includes('별점 높은 방문 기록 (재방문 후보)'));
+    assert(p.includes('잠실 고깃집 (잠실, 한식 고기·구이, 별점 5점, 맛있었던 메뉴: 삼겹살)'));
+    assert(p.includes('조건에 맞을 때만 재방문 후보로 고려해라'));
+    assert(p.includes('별점 낮은 방문 기록 (제외)'));
+    assert(p.includes('성수 라멘집'));
+    assert(p.includes('위 기록의 식당은 코스에 넣지 마라'));
+    assert(!p.includes('보통 식당'), '별점 3점은 후보도 제외도 아니다');
+    // 기록이 없으면 기존 동작 그대로
+    const none = core.buildCoursePrompt(baseCourse, baseStyle);
+    assert(!none.includes('[방문 기록]'));
+    assert.strictEqual(core.buildCoursePrompt({ ...baseCourse, visits: [] }, baseStyle), none);
+    assert.notStrictEqual(p, none, '기록이 있으면 프롬프트가 달라야 한다');
+  });
+
+  await ok('코스 프롬프트 대표 메뉴 지시와 메뉴 필드 파싱·폴백', () => {
+    const p = core.buildCoursePrompt(baseCourse, baseStyle);
+    assert(p.includes('먹어봐야 할 대표 메뉴를 menus에 2~3개 넣어라'));
+    assert(p.includes('카페·디저트 장소는 대표 음료·디저트'));
+    assert(p.includes('먹는 장소가 아니면 menus는 빈 배열'));
+    assert(p.includes('가격은 쓰지 마라'), '가격 단정 금지');
+    assert(p.includes('"menus":["먹어봐야 할 메뉴 1"'), '출력 형식에 menus 필드');
+    const r = core.parseCourseResponse(JSON.stringify({
+      course: [
+        { order: 1, name: '고깃집', type: '한식 고기·구이', menus: ['삼겹살', '목살', '된장찌개', '냉면'] },
+        { order: 2, name: '석촌호수', type: '산책', menus: [] },
+        { order: 3, name: '카페', type: '카페', menus: '아메리카노, 바스크 치즈케이크' }
+      ],
+      backup: '대안', proposal: '제안'
+    }));
+    assert(r.ok);
+    assert.deepStrictEqual(r.course[0].menus, ['삼겹살', '목살', '된장찌개'], '메뉴는 최대 3개');
+    assert.deepStrictEqual(r.course[1].menus, [], '비식음 장소는 빈 메뉴');
+    assert.deepStrictEqual(r.course[2].menus, ['아메리카노', '바스크 치즈케이크'], '문자열 메뉴도 파싱');
+    const noMenus = core.parseCourseResponse('{"course":[{"order":1,"name":"카페","type":"카페"}]}');
+    assert(noMenus.ok && noMenus.course[0].menus.length === 0, '메뉴 없는 옛 응답도 파싱');
+    const bad = core.parseCourseResponse('그냥 텍스트');
+    assert.strictEqual(bad.ok, false);
+    assert.strictEqual(bad.raw, '그냥 텍스트', '파싱 실패 시 원문 폴백 유지');
+  });
+
+  await ok('방문 기록·메뉴 UI 배선 감사와 좁은 폭 CSS', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+    // 방문 기록 섹션과 입력
+    assert(html.includes('id="visitSection"') && html.includes('>방문 기록<'));
+    ['visitNameInput', 'visitAreaInput', 'visitDateInput', 'visitFoodSelect',
+     'visitMenusInput', 'visitMemoInput', 'visitSaveBtn', 'visitResetBtn',
+     'visitSearchInput', 'visitFoodFilter', 'visitSortSelect', 'visitList'].forEach(id =>
+      assert(html.includes('id="' + id + '"'), 'html 누락: ' + id));
+    assert(/id="visitDateInput" type="date"/.test(html));
+    assert.strictEqual([...html.matchAll(/class="star-btn" data-rating="(\d)"/g)].length, 5, '별점 버튼 5개');
+    assert(html.includes('맛있었던 메뉴 (쉼표로 구분)'));
+    assert(html.includes('별점 높은 곳은 재방문 후보로, 낮은 곳은 제외'));
+    assert(html.includes('기록은 이 기기에만 저장됩니다'));
+    // 정렬 옵션
+    assert(html.includes('<option value="recent">최신순</option>'));
+    assert(html.includes('<option value="rating">별점순</option>'));
+    // 저장·복원·CRUD·필터 연결, 설정 키와 분리
+    assert(app.includes("someReply.visits.v1"), '방문 기록 저장 키 없음');
+    assert(app.includes("someReply.settings.v1"), '기존 설정 키 유지');
+    ['core.normalizeVisits', 'core.upsertVisit', 'core.deleteVisit',
+     'core.sortVisits', 'core.filterVisits'].forEach(fn =>
+      assert(app.includes(fn), '연결 누락: ' + fn));
+    assert(app.includes('visits: visits'), '코스 프롬프트에 방문 기록 전달 없음');
+    assert(app.includes("els.visitSaveBtn.addEventListener('click'"));
+    assert(app.includes("els.visitResetBtn.addEventListener('click'"));
+    assert(app.includes("els.visitSearchInput.addEventListener('input'"));
+    assert(app.includes("els.visitFoodFilter.addEventListener('change'"));
+    assert(app.includes("els.visitSortSelect.addEventListener('change'"));
+    assert(app.includes("querySelectorAll('.star-btn')"), '별점 버튼 연결 없음');
+    assert(app.includes('fillFoodSelect(els.visitFoodSelect'), '음식 종류 선택 채우기 없음');
+    assert(app.includes('fillFoodSelect(els.visitFoodFilter'), '음식 필터 채우기 없음');
+    // 코스 결과 메뉴 표시 + 확인 안내 + 기록하기 미리 채우기
+    assert(html.includes('메뉴는 방문 전 지도·후기로 확인하세요'), '메뉴 확인 안내 없음');
+    assert(app.includes('먹어봐야 할 메뉴: '), '메뉴 표시 없음');
+    assert(app.includes("'기록하기'"), '기록하기 버튼 없음');
+    assert(app.includes('prefillVisitForm(place, area)'), '기록하기 미리 채우기 연결 없음');
+    assert(app.includes('추천 메뉴: '), '추천 메뉴는 메모에 미리 채워야 한다');
+    // 정적 버튼 전부 클릭 리스너 보유
+    const buttonIds = [...html.matchAll(/<button[^>]*\bid="([^"]+)"/g)].map(m => m[1]);
+    buttonIds.forEach(id => {
+      assert(app.includes('els.' + id + ".addEventListener('click'"), '클릭 리스너 없는 버튼: ' + id);
+    });
+    // 좁은 폭: 폼 행·별점·선택 상자가 넘치지 않는다
+    assert(/\.visit-form-row \{[^}]*display: flex/.test(css));
+    assert(/\.visit-form-row \.field \{[^}]*min-width: 0/.test(css));
+    assert(/\.star-row \{[^}]*flex-wrap: wrap/.test(css));
+    assert(/select \{[^}]*max-width: 100%/.test(css));
+    assert(/\.course-menus \{[^}]*word-break: break-word/.test(css));
   });
 
   console.log('\n' + passed + '/' + passed + ' tests passed');

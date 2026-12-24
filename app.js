@@ -1,10 +1,13 @@
-// Signal Note UI 연결. 상대 메시지·대화 맥락·캡처·상대 취향은 저장하지 않고, 설정만 localStorage에 유지한다.
+// Signal Note UI 연결. 상대 메시지·대화 맥락·캡처·상대 취향은 저장하지 않고,
+// 설정과 방문 식당 기록(상대 정보 없음)만 localStorage에 유지한다.
 (function () {
   'use strict';
   var core = window.SomeReplyCore;
   var RULES = window.SomeReplyRules || [];
-  // v5에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
+  // v6에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
   var STORAGE_KEY = 'someReply.settings.v1';
+  // 방문 기록은 설정과 분리된 키에 저장한다. 기존 설정·API 키를 건드리지 않는다.
+  var VISITS_KEY = 'someReply.visits.v1';
 
   var defaults = {
     provider: 'claude',
@@ -59,6 +62,23 @@
 
   function saveSettings() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) { /* 저장 실패 무시 */ }
+  }
+
+  function loadVisits() {
+    try {
+      var raw = localStorage.getItem(VISITS_KEY);
+      return core.normalizeVisits(raw ? JSON.parse(raw) : []);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  var visits = loadVisits();
+  var editingVisitId = '';
+  var visitRating = 5;
+
+  function saveVisits() {
+    try { localStorage.setItem(VISITS_KEY, JSON.stringify(visits)); } catch (e) { /* 저장 실패 무시 */ }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -143,7 +163,23 @@
     copyProposalBtn: $('copyProposalBtn'),
     courseRawFallback: $('courseRawFallback'),
     courseRawText: $('courseRawText'),
-    copyCourseRawBtn: $('copyCourseRawBtn')
+    copyCourseRawBtn: $('copyCourseRawBtn'),
+    visitSection: $('visitSection'),
+    visitNameInput: $('visitNameInput'),
+    visitAreaInput: $('visitAreaInput'),
+    visitDateInput: $('visitDateInput'),
+    visitRatingText: $('visitRatingText'),
+    visitFoodSelect: $('visitFoodSelect'),
+    visitMenusInput: $('visitMenusInput'),
+    visitMemoInput: $('visitMemoInput'),
+    visitSaveBtn: $('visitSaveBtn'),
+    visitResetBtn: $('visitResetBtn'),
+    visitStatusText: $('visitStatusText'),
+    visitSearchInput: $('visitSearchInput'),
+    visitFoodFilter: $('visitFoodFilter'),
+    visitSortSelect: $('visitSortSelect'),
+    visitEmpty: $('visitEmpty'),
+    visitList: $('visitList')
   };
 
   function setStatus(text, ok) {
@@ -154,6 +190,11 @@
   function setCourseStatus(text, ok) {
     els.courseStatusText.textContent = text || '';
     els.courseStatusText.className = 'status' + (ok ? ' ok' : '');
+  }
+
+  function setVisitStatus(text, ok) {
+    els.visitStatusText.textContent = text || '';
+    els.visitStatusText.className = 'status' + (ok ? ' ok' : '');
   }
 
   function setSignalStatus(text, ok) {
@@ -299,7 +340,8 @@
         budget: settings.budget,
         mood: settings.mood,
         foods: settings.courseFoods,
-        preference: els.coursePreferenceInput.value
+        preference: els.coursePreferenceInput.value,
+        visits: visits
       },
       style()
     );
@@ -864,12 +906,29 @@
           card.appendChild(why);
         }
 
+        if (place.menus && place.menus.length) {
+          var menusEl = document.createElement('p');
+          menusEl.className = 'course-menus';
+          menusEl.textContent = '먹어봐야 할 메뉴: ' + place.menus.join(' · ');
+          card.appendChild(menusEl);
+        }
+
         var query = area && place.name.indexOf(area) === -1 ? area + ' ' + place.name : place.name;
         var links = core.mapLinks(query);
         var linkRow = document.createElement('div');
         linkRow.className = 'map-links';
         linkRow.appendChild(mapLink('네이버지도', links.naver));
         linkRow.appendChild(mapLink('카카오맵', links.kakao));
+        if (isFoodPlace(place)) {
+          var recordBtn = document.createElement('button');
+          recordBtn.type = 'button';
+          recordBtn.className = 'map-link record-btn';
+          recordBtn.textContent = '기록하기';
+          recordBtn.addEventListener('click', function () {
+            prefillVisitForm(place, area);
+          });
+          linkRow.appendChild(recordBtn);
+        }
         card.appendChild(linkRow);
 
         els.courseResultsList.appendChild(card);
@@ -923,6 +982,220 @@
       els.generateCourseBtn.textContent = '데이트 코스 만들기';
     });
   });
+
+  // --- 방문 기록 ---
+  var FOOD_PLACE_RE = /식사|식당|맛집|음식|카페|디저트|술|바|레스토랑|이자카야|고기|국밥|냉면|한정식|중식|마라|딤섬|이탈리안|스테이크|브런치|스시|오마카세|라멘|우동|태국|베트남|인도|멕시칸|해산물|분식|비건|베이커리|커피/;
+
+  function isFoodPlace(place) {
+    return Boolean(place.menus && place.menus.length) ||
+      FOOD_PLACE_RE.test((place.type || '') + ' ' + (place.name || ''));
+  }
+
+  function todayString() {
+    var now = new Date();
+    var month = String(now.getMonth() + 1).padStart(2, '0');
+    var day = String(now.getDate()).padStart(2, '0');
+    return now.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function fillFoodSelect(select, emptyLabel) {
+    select.innerHTML = '';
+    var empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = emptyLabel;
+    select.appendChild(empty);
+    core.FOOD_GROUPS.forEach(function (group) {
+      var category = document.createElement('option');
+      category.value = group.category;
+      category.textContent = group.category;
+      select.appendChild(category);
+      group.items.forEach(function (item) {
+        var option = document.createElement('option');
+        option.value = group.category + ' ' + item;
+        option.textContent = group.category + ' · ' + item;
+        select.appendChild(option);
+      });
+    });
+  }
+
+  function syncStarButtons() {
+    document.querySelectorAll('.star-btn').forEach(function (btn) {
+      var rating = Number(btn.getAttribute('data-rating'));
+      btn.classList.toggle('active', rating <= visitRating);
+      btn.setAttribute('aria-pressed', rating === visitRating ? 'true' : 'false');
+    });
+    els.visitRatingText.textContent = visitRating + '점';
+  }
+
+  document.querySelectorAll('.star-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      visitRating = Number(btn.getAttribute('data-rating')) || 5;
+      syncStarButtons();
+    });
+  });
+
+  function resetVisitForm() {
+    editingVisitId = '';
+    visitRating = 5;
+    els.visitNameInput.value = '';
+    els.visitAreaInput.value = '';
+    els.visitDateInput.value = todayString();
+    els.visitFoodSelect.value = '';
+    els.visitMenusInput.value = '';
+    els.visitMemoInput.value = '';
+    els.visitSaveBtn.textContent = '기록 저장';
+    syncStarButtons();
+  }
+
+  // 코스 결과의 식사 장소를 기록 폼에 미리 채운다.
+  // 추천 메뉴는 아직 먹은 게 아니므로 맛있었던 메뉴가 아니라 메모에 넣는다.
+  function prefillVisitForm(place, area) {
+    resetVisitForm();
+    els.visitNameInput.value = place.name || '';
+    els.visitAreaInput.value = area || '';
+    var guessedFood = '';
+    var typeText = (place.type || '') + ' ' + (place.name || '');
+    core.FOOD_OPTIONS.forEach(function (option) {
+      if (!guessedFood && typeText.indexOf(option) !== -1) guessedFood = option;
+    });
+    if (!guessedFood && settings.courseFoods.length === 1) {
+      guessedFood = settings.courseFoods[0];
+    }
+    els.visitFoodSelect.value = guessedFood;
+    if (place.menus && place.menus.length) {
+      els.visitMemoInput.value = '추천 메뉴: ' + place.menus.join(', ');
+    }
+    setVisitStatus('코스 장소를 채웠습니다. 다녀온 뒤 별점과 맛있었던 메뉴를 적어 저장하세요.', true);
+    els.visitSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els.visitNameInput.focus();
+  }
+
+  function starText(rating) {
+    return '★'.repeat(rating) + '☆'.repeat(5 - rating);
+  }
+
+  function renderVisits() {
+    var filtered = core.filterVisits(visits, {
+      query: els.visitSearchInput.value,
+      food: els.visitFoodFilter.value
+    });
+    var sorted = core.sortVisits(filtered, els.visitSortSelect.value);
+    els.visitList.innerHTML = '';
+    els.visitEmpty.hidden = sorted.length > 0;
+    els.visitEmpty.textContent = visits.length
+      ? '검색·필터에 맞는 기록이 없습니다.'
+      : '아직 방문 기록이 없습니다. 다녀온 식당을 기록해보세요.';
+    sorted.forEach(function (record) {
+      var card = document.createElement('article');
+      card.className = 'reply-card visit-card';
+
+      var head = document.createElement('div');
+      head.className = 'reply-head';
+      var title = document.createElement('span');
+      title.className = 'course-title';
+      title.textContent = record.name;
+      head.appendChild(title);
+      var stars = document.createElement('span');
+      stars.className = 'visit-stars';
+      stars.textContent = starText(record.rating) + ' ' + record.rating + '점';
+      head.appendChild(stars);
+      card.appendChild(head);
+
+      var meta = [record.area, record.date, record.food].filter(Boolean);
+      if (meta.length) {
+        var metaEl = document.createElement('p');
+        metaEl.className = 'course-meta';
+        metaEl.textContent = meta.join(' · ');
+        card.appendChild(metaEl);
+      }
+      if (record.menus.length) {
+        var menusEl = document.createElement('p');
+        menusEl.className = 'course-menus';
+        menusEl.textContent = '맛있었던 메뉴: ' + record.menus.join(' · ');
+        card.appendChild(menusEl);
+      }
+      if (record.memo) {
+        var memoEl = document.createElement('p');
+        memoEl.className = 'reply-intent';
+        memoEl.textContent = record.memo;
+        card.appendChild(memoEl);
+      }
+
+      var row = document.createElement('div');
+      row.className = 'map-links';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'map-link record-btn';
+      editBtn.textContent = '수정';
+      editBtn.addEventListener('click', function () {
+        editingVisitId = record.id;
+        visitRating = record.rating;
+        els.visitNameInput.value = record.name;
+        els.visitAreaInput.value = record.area;
+        els.visitDateInput.value = record.date || todayString();
+        els.visitFoodSelect.value = record.food;
+        els.visitMenusInput.value = record.menus.join(', ');
+        els.visitMemoInput.value = record.memo;
+        els.visitSaveBtn.textContent = '수정 저장';
+        syncStarButtons();
+        setVisitStatus('기록을 수정 중입니다.', true);
+        els.visitSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      var deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'map-link record-btn danger';
+      deleteBtn.textContent = '삭제';
+      deleteBtn.addEventListener('click', function () {
+        if (!window.confirm(record.name + ' 기록을 삭제할까요?')) return;
+        visits = core.deleteVisit(visits, record.id);
+        if (editingVisitId === record.id) resetVisitForm();
+        saveVisits();
+        renderVisits();
+        setVisitStatus('기록을 삭제했습니다.', true);
+      });
+      row.appendChild(editBtn);
+      row.appendChild(deleteBtn);
+      card.appendChild(row);
+      els.visitList.appendChild(card);
+    });
+  }
+
+  els.visitSaveBtn.addEventListener('click', function () {
+    if (!els.visitNameInput.value.trim()) {
+      setVisitStatus('식당명을 먼저 입력하세요.');
+      els.visitNameInput.focus();
+      return;
+    }
+    var wasEditing = Boolean(editingVisitId);
+    visits = core.upsertVisit(visits, {
+      id: editingVisitId,
+      name: els.visitNameInput.value,
+      area: els.visitAreaInput.value,
+      date: els.visitDateInput.value,
+      rating: visitRating,
+      menus: els.visitMenusInput.value,
+      memo: els.visitMemoInput.value,
+      food: els.visitFoodSelect.value
+    });
+    saveVisits();
+    resetVisitForm();
+    renderVisits();
+    setVisitStatus(wasEditing ? '기록을 수정했습니다.' : '방문 기록을 저장했습니다.', true);
+  });
+
+  els.visitResetBtn.addEventListener('click', function () {
+    resetVisitForm();
+    setVisitStatus('');
+  });
+
+  els.visitSearchInput.addEventListener('input', renderVisits);
+  els.visitFoodFilter.addEventListener('change', renderVisits);
+  els.visitSortSelect.addEventListener('change', renderVisits);
+
+  fillFoodSelect(els.visitFoodSelect, '선택 안 함');
+  fillFoodSelect(els.visitFoodFilter, '전체');
+  resetVisitForm();
+  renderVisits();
 
   els.coursePlaceInput.value = settings.coursePlace || '';
   syncChips();
