@@ -869,6 +869,32 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     assert(app.includes("panelId === 'rulesTab'"), '규칙 탭 API 설정 처리 없음');
     assert(/\.rules-list li \{[^}]*display: flex/.test(css), '규칙 목록 레이아웃 없음');
     assert(/\.rule-text \{[^}]*word-break: break-word/.test(css), '규칙 문구 줄바꿈 없음');
+    // 실제 렌더링 실행: renderRules를 꺼내 DOM 스텁으로 돌려 개수·번호·문구가 RULES와 일치하는지 본다.
+    // 규칙이 추가·수정돼도 노트가 자동 반영됨을 보장하는 검사다.
+    const renderSrc = app.match(/function renderRules\(\) \{[\s\S]*?\n  \}/)[0];
+    const makeEl = () => ({
+      children: [], className: '', textContent: '',
+      set innerHTML(v) { if (v === '') this.children = []; },
+      appendChild(c) { this.children.push(c); }
+    });
+    const els = { rulesList: makeEl() };
+    const documentStub = { createElement: () => makeEl() };
+    const renderRules = new Function('els', 'document', 'RULES',
+      renderSrc + '\nreturn renderRules;')(els, documentStub, RULES);
+    renderRules();
+    assert.strictEqual(els.rulesList.children.length, RULES.length,
+      '노트 렌더링 개수가 RULES 길이와 다름');
+    els.rulesList.children.forEach((li, i) => {
+      assert.strictEqual(li.children[0].textContent, String(i + 1), '노트 번호 불일치: ' + i);
+      assert.strictEqual(li.children[1].textContent, RULES[i], '노트 문구가 RULES와 다름: ' + i);
+    });
+    // 규칙이 바뀌면 노트도 바뀐다: 가짜 규칙 배열로 다시 렌더링해 확인
+    const fake = ['새 규칙 하나', '수정된 규칙 둘'];
+    const els2 = { rulesList: makeEl() };
+    new Function('els', 'document', 'RULES', renderSrc + '\nreturn renderRules;')(
+      els2, documentStub, fake)();
+    assert.strictEqual(els2.rulesList.children.length, 2);
+    assert.strictEqual(els2.rulesList.children[1].children[1].textContent, '수정된 규칙 둘');
   });
 
   console.log('\n' + passed + '/' + passed + ' tests passed');

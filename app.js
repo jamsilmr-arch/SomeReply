@@ -220,7 +220,7 @@
   ];
 
   function showTab(panelId) {
-    // 규칙 탭은 읽기 전용이라 열려 있던 API 설정 패널은 닫는다.
+    // 노트 탭은 읽기 전용이라 열려 있던 API 설정 패널은 닫는다.
     if (panelId === 'rulesTab') {
       els.settingsPanel.hidden = true;
       els.settingsToggle.setAttribute('aria-expanded', 'false');
@@ -239,7 +239,7 @@
   els.tabCourseBtn.addEventListener('click', function () { showTab('courseTab'); });
   els.tabRulesBtn.addEventListener('click', function () { showTab('rulesTab'); });
 
-  // 규칙 탭: rules.js의 RULES 배열을 그대로 렌더링한다 (단일 출처).
+  // 노트 탭: rules.js의 RULES 배열을 그대로 렌더링한다 (단일 출처). 규칙이 추가·수정되면 노트도 자동 반영된다.
   function renderRules() {
     els.rulesList.innerHTML = '';
     RULES.forEach(function (rule, index) {
