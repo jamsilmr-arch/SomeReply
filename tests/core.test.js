@@ -439,7 +439,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn', 'tabRulesBtn'].forEach(id =>
       assert(app.includes('els.' + id + ".addEventListener('click'"), '탭 리스너 누락: ' + id));
     assert(app.includes('els[tab.panel].hidden'), '탭 패널 토글 없음');
-    ['>답장<', '>신호 판독<', '>먼저 연락<', '>데이트 코스<', '>규칙<'].forEach(label =>
+    ['>답장<', '>신호 판독<', '>먼저 연락<', '>데이트 코스<', '>노트<'].forEach(label =>
       assert(html.includes(label), '탭 라벨 누락: ' + label));
     // 캡처 입력: 이미지 전용, 다중 선택, 미리보기·삭제·리사이즈 연결
     assert(/id="captureInput" type="file" accept="image\/\*" multiple/.test(html));
@@ -841,7 +841,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     assert(/\.course-menus \{[^}]*word-break: break-word/.test(css));
   });
 
-  await ok('규칙 탭: 데이트 코스 우측 순서, RULES 20개 전부 단일 출처 렌더링', () => {
+  await ok('노트 탭: 데이트 코스 우측 순서, RULES 20개 전부 단일 출처 렌더링', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
@@ -852,7 +852,9 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       assert(pos !== -1, '탭 버튼 누락');
       if (i > 0) assert(pos > order[i - 1], '탭 순서가 잘못됨');
     });
-    assert(html.includes('id="rulesTab" hidden'), '규칙 패널은 처음에 숨겨져 있어야 한다');
+    assert(html.includes('id="rulesTab" hidden'), '노트 패널은 처음에 숨겨져 있어야 한다');
+    assert(html.includes('>노트</button>'), '탭 라벨이 노트가 아님');
+    assert(html.includes('<h2>노트</h2>'), '탭 제목이 노트가 아님');
     assert(html.includes('id="rulesList"'), '규칙 목록 컨테이너 없음');
     assert(html.includes('권승현·피기너스·위아맨 분석에서 승인된 규칙입니다'), '출처 한 줄 없음');
     // 단일 출처: HTML에 규칙 문구를 복사해 박지 않고 RULES 배열을 렌더링한다
