@@ -4,7 +4,7 @@
   'use strict';
   var core = window.SomeReplyCore;
   var RULES = window.SomeReplyRules || [];
-  // v6에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
+  // v7에서도 키를 바꾸지 않는다. 기존 사용자의 설정·API 키가 그대로 유지돼야 한다.
   var STORAGE_KEY = 'someReply.settings.v1';
   // 방문 기록은 설정과 분리된 키에 저장한다. 기존 설정·API 키를 건드리지 않는다.
   var VISITS_KEY = 'someReply.visits.v1';
@@ -96,10 +96,13 @@
     tabSignalBtn: $('tabSignalBtn'),
     tabFirstBtn: $('tabFirstBtn'),
     tabCourseBtn: $('tabCourseBtn'),
+    tabRulesBtn: $('tabRulesBtn'),
     replyTab: $('replyTab'),
     signalTab: $('signalTab'),
     firstTab: $('firstTab'),
     courseTab: $('courseTab'),
+    rulesTab: $('rulesTab'),
+    rulesList: $('rulesList'),
     captureInput: $('captureInput'),
     captureAddBtn: $('captureAddBtn'),
     capturePreview: $('capturePreview'),
@@ -207,15 +210,21 @@
     els.firstStatusText.className = 'status' + (ok ? ' ok' : '');
   }
 
-  // 탭 전환 (답장 / 신호 판독 / 먼저 연락 / 데이트 코스)
+  // 탭 전환 (답장 / 신호 판독 / 먼저 연락 / 데이트 코스 / 규칙)
   var TABS = [
     { btn: 'tabReplyBtn', panel: 'replyTab' },
     { btn: 'tabSignalBtn', panel: 'signalTab' },
     { btn: 'tabFirstBtn', panel: 'firstTab' },
-    { btn: 'tabCourseBtn', panel: 'courseTab' }
+    { btn: 'tabCourseBtn', panel: 'courseTab' },
+    { btn: 'tabRulesBtn', panel: 'rulesTab' }
   ];
 
   function showTab(panelId) {
+    // 규칙 탭은 읽기 전용이라 열려 있던 API 설정 패널은 닫는다.
+    if (panelId === 'rulesTab') {
+      els.settingsPanel.hidden = true;
+      els.settingsToggle.setAttribute('aria-expanded', 'false');
+    }
     TABS.forEach(function (tab) {
       var active = tab.panel === panelId;
       els[tab.panel].hidden = !active;
@@ -228,6 +237,24 @@
   els.tabSignalBtn.addEventListener('click', function () { showTab('signalTab'); });
   els.tabFirstBtn.addEventListener('click', function () { showTab('firstTab'); });
   els.tabCourseBtn.addEventListener('click', function () { showTab('courseTab'); });
+  els.tabRulesBtn.addEventListener('click', function () { showTab('rulesTab'); });
+
+  // 규칙 탭: rules.js의 RULES 배열을 그대로 렌더링한다 (단일 출처).
+  function renderRules() {
+    els.rulesList.innerHTML = '';
+    RULES.forEach(function (rule, index) {
+      var li = document.createElement('li');
+      var num = document.createElement('span');
+      num.className = 'rule-num';
+      num.textContent = String(index + 1);
+      var text = document.createElement('span');
+      text.className = 'rule-text';
+      text.textContent = rule;
+      li.appendChild(num);
+      li.appendChild(text);
+      els.rulesList.appendChild(li);
+    });
+  }
 
   // 먼저 연락 탭: 상황에 맞는 입력 묶음만 보여준다.
   function syncFirstFields() {
@@ -1200,6 +1227,7 @@
   els.coursePlaceInput.value = settings.coursePlace || '';
   syncChips();
   syncFoodChips();
+  renderRules();
   syncSettingsInputs();
   syncFirstFields();
   renderCaptures();

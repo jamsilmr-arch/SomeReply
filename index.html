@@ -8,12 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="app-header">
   <div class="app-title">
-    <h1>Signal Note <span class="version">v6</span></h1>
+    <h1>Signal Note <span class="version">v7</span></h1>
     <p class="app-subtitle">답장·신호 판독·먼저 연락·데이트 코스</p>
   </div>
   <button id="settingsToggle" type="button" class="ghost-btn" aria-expanded="false">API 설정</button>
@@ -54,6 +54,7 @@
     <button id="tabSignalBtn" type="button" class="tab" aria-pressed="false">신호 판독</button>
     <button id="tabFirstBtn" type="button" class="tab" aria-pressed="false">먼저 연락</button>
     <button id="tabCourseBtn" type="button" class="tab" aria-pressed="false">데이트 코스</button>
+    <button id="tabRulesBtn" type="button" class="tab" aria-pressed="false">규칙</button>
   </nav>
 
   <div id="replyTab">
@@ -488,12 +489,19 @@
       <div id="visitList"></div>
     </section>
   </div>
+  <div id="rulesTab" hidden>
+    <section class="panel">
+      <h2>적용 규칙</h2>
+      <p class="note rules-source">권승현·피기너스·위아맨 분석에서 승인된 규칙입니다.</p>
+      <ol id="rulesList" class="rules-list"></ol>
+    </section>
+  </div>
 </main>
 
-<footer class="app-footer">Signal Note v6</footer>
+<footer class="app-footer">Signal Note v7</footer>
 
-<script src="rules.js?v=6"></script>
-<script src="core.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="rules.js?v=7"></script>
+<script src="core.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

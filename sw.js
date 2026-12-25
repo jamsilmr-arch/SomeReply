@@ -1,12 +1,12 @@
-// Signal Note 서비스워커 v6 — 캐시 버전은 표시 버전(v6)과 같은 번호로 유지한다.
-var CACHE_NAME = 'some-reply-v6';
+// Signal Note 서비스워커 v7 — 캐시 버전은 표시 버전(v7)과 같은 번호로 유지한다.
+var CACHE_NAME = 'some-reply-v7';
 var ASSETS = [
   '.',
   'index.html',
-  'styles.css?v=6',
-  'rules.js?v=6',
-  'core.js?v=6',
-  'app.js?v=6',
+  'styles.css?v=7',
+  'rules.js?v=7',
+  'core.js?v=7',
+  'app.js?v=7',
   'manifest.webmanifest',
   'icon.svg',
   'icon-192.png',

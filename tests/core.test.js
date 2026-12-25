@@ -170,7 +170,7 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
       .forEach(v => assert(chipValues.includes(v), '칩 누락: ' + v));
   });
 
-  await ok('이름·버전 일치: Signal Note v6 = 자산 ?v=6 = 캐시 some-reply-v6, 설정 키는 기존 유지', () => {
+  await ok('이름·버전 일치: Signal Note v7 = 자산 ?v=7 = 캐시 some-reply-v7, 설정 키는 기존 유지', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
@@ -178,17 +178,17 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
     const oldName = '썸' + '답장';
     assert(html.includes('<title>Signal Note</title>'));
-    assert(html.includes('Signal Note <span class="version">v6</span>'));
-    assert(html.includes('Signal Note v6'));
+    assert(html.includes('Signal Note <span class="version">v7</span>'));
+    assert(html.includes('Signal Note v7'));
     assert(html.includes('답장·신호 판독·먼저 연락·데이트 코스'));
     assert.strictEqual(manifest.name, 'Signal Note');
     assert.strictEqual(manifest.short_name, 'Signal Note');
     assert(readme.startsWith('# Signal Note (SomeReply)'));
     [html, sw, app, readme, JSON.stringify(manifest)].forEach(t => assert(!t.includes(oldName), '옛 이름 잔존'));
-    ['styles.css?v=6', 'rules.js?v=6', 'core.js?v=6', 'app.js?v=6'].forEach(a => assert(html.includes(a), a));
-    ['styles.css?v=6', 'rules.js?v=6', 'core.js?v=6', 'app.js?v=6'].forEach(a => assert(sw.includes(a), 'sw ' + a));
-    assert(sw.includes("some-reply-v6"));
-    assert.strictEqual(core.VERSION, 'v6');
+    ['styles.css?v=7', 'rules.js?v=7', 'core.js?v=7', 'app.js?v=7'].forEach(a => assert(html.includes(a), a));
+    ['styles.css?v=7', 'rules.js?v=7', 'core.js?v=7', 'app.js?v=7'].forEach(a => assert(sw.includes(a), 'sw ' + a));
+    assert(sw.includes("some-reply-v7"));
+    assert.strictEqual(core.VERSION, 'v7');
     // 기존 사용자 설정 보존: localStorage 키를 바꾸지 않는다
     assert(app.includes("someReply.settings.v1"), '설정 저장 키가 바뀌면 기존 설정이 사라진다');
   });
@@ -433,13 +433,13 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
     // 탭 버튼과 패널
-    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn',
-     'replyTab', 'signalTab', 'firstTab', 'courseTab'].forEach(id =>
+    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn', 'tabRulesBtn',
+     'replyTab', 'signalTab', 'firstTab', 'courseTab', 'rulesTab'].forEach(id =>
       assert(html.includes('id="' + id + '"'), 'html 누락: ' + id));
-    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn'].forEach(id =>
+    ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn', 'tabRulesBtn'].forEach(id =>
       assert(app.includes('els.' + id + ".addEventListener('click'"), '탭 리스너 누락: ' + id));
     assert(app.includes('els[tab.panel].hidden'), '탭 패널 토글 없음');
-    ['>답장<', '>신호 판독<', '>먼저 연락<', '>데이트 코스<'].forEach(label =>
+    ['>답장<', '>신호 판독<', '>먼저 연락<', '>데이트 코스<', '>규칙<'].forEach(label =>
       assert(html.includes(label), '탭 라벨 누락: ' + label));
     // 캡처 입력: 이미지 전용, 다중 선택, 미리보기·삭제·리사이즈 연결
     assert(/id="captureInput" type="file" accept="image\/\*" multiple/.test(html));
@@ -669,15 +669,26 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     assert(!/common\s*:/.test(defaultsBlock));
   });
 
-  await ok('탭 4개 좁은 폭: 탭 글자·여백이 320px 화면에 들어간다 (CSS 감사)', () => {
+  await ok('탭 5개 좁은 폭: 라벨 길이에 비례한 폭으로 320px 화면에 들어간다 (CSS 감사)', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
     const tabRule = css.split('.tab {').pop();
-    assert(/font-size: 13px/.test(tabRule), '탭 폰트가 13px가 아님');
+    assert(/font-size: 12px/.test(tabRule), '탭 폰트가 12px가 아님');
     assert(/min-width: 0/.test(css), '탭 min-width 해제 없음');
-    // 대략 계산: 본문 320 - 좌우 패딩 32 = 288, 탭 패딩 10 + 간격 12 제외 시 탭당 약 66px
-    // 가장 긴 라벨 "데이트 코스"(6자) 13px 기준 약 62px + letter-spacing 보정으로 수용 가능
-    const perTab = (320 - 32 - 10 - 12) / 4;
-    assert(perTab >= 62, '탭당 폭 부족: ' + perTab);
+    assert(/white-space: nowrap/.test(css), '탭 라벨 줄바꿈 방지 없음');
+    // 대략 계산: 본문 320 - 좌우 패딩 32 = 288, 탭 패딩 10 + 간격 16 제외 시 262px를
+    // flex 비율 0.7/1.1/1.1/1.35/0.7 (합 4.95)로 나눈다.
+    const ratios = [0.7, 1.1, 1.1, 1.35, 0.7];
+    ratios.forEach((r, i) => {
+      assert(css.includes('.tab:nth-child(' + (i + 1) + ') { flex: ' + r + '; }'),
+        '탭 ' + (i + 1) + ' 비율 없음');
+    });
+    const unit = (320 - 32 - 10 - 16) / 4.95;
+    // 가장 긴 라벨 "데이트 코스" 12px 기준 약 63px, 배정 폭은 약 71px
+    assert(unit * 1.35 >= 66, '데이트 코스 탭 폭 부족: ' + unit * 1.35);
+    // "신호 판독"/"먼저 연락" 약 51px, 배정 폭 약 58px
+    assert(unit * 1.1 >= 54, '중간 라벨 탭 폭 부족: ' + unit * 1.1);
+    // "답장"/"규칙" 약 24px, 배정 폭 약 37px
+    assert(unit * 0.7 >= 30, '짧은 라벨 탭 폭 부족: ' + unit * 0.7);
   });
 
   await ok('방문 기록 정규화: 별점 범위·메뉴 복수·음식 종류·날짜 검증', () => {
@@ -828,6 +839,34 @@ const baseStyle = { tone: '존댓말', laugh: '가끔', length: '보통' };
     assert(/\.star-row \{[^}]*flex-wrap: wrap/.test(css));
     assert(/select \{[^}]*max-width: 100%/.test(css));
     assert(/\.course-menus \{[^}]*word-break: break-word/.test(css));
+  });
+
+  await ok('규칙 탭: 데이트 코스 우측 순서, RULES 20개 전부 단일 출처 렌더링', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+    // 탭 순서: 답장 < 신호 판독 < 먼저 연락 < 데이트 코스 < 규칙
+    const order = ['tabReplyBtn', 'tabSignalBtn', 'tabFirstBtn', 'tabCourseBtn', 'tabRulesBtn']
+      .map(id => html.indexOf('id="' + id + '"'));
+    order.forEach((pos, i) => {
+      assert(pos !== -1, '탭 버튼 누락');
+      if (i > 0) assert(pos > order[i - 1], '탭 순서가 잘못됨');
+    });
+    assert(html.includes('id="rulesTab" hidden'), '규칙 패널은 처음에 숨겨져 있어야 한다');
+    assert(html.includes('id="rulesList"'), '규칙 목록 컨테이너 없음');
+    assert(html.includes('권승현·피기너스·위아맨 분석에서 승인된 규칙입니다'), '출처 한 줄 없음');
+    // 단일 출처: HTML에 규칙 문구를 복사해 박지 않고 RULES 배열을 렌더링한다
+    RULES.forEach(r => assert(!html.includes(r), '규칙 문구가 HTML에 복사돼 있다: ' + r.slice(0, 20)));
+    assert.strictEqual(RULES.length, 20);
+    assert(app.includes('RULES.forEach(function (rule, index)'), 'RULES 렌더링 없음');
+    assert(app.includes('text.textContent = rule'), '규칙 문구를 textContent로 넣어야 한다');
+    assert(app.includes('num.textContent = String(index + 1)'), '규칙 번호 표시 없음');
+    assert(app.includes('renderRules();'), '초기 렌더링 호출 없음');
+    assert(app.includes("{ btn: 'tabRulesBtn', panel: 'rulesTab' }"), '탭 전환 목록에 규칙 탭 없음');
+    // 읽기 전용: 규칙 탭으로 가면 열려 있던 API 설정 패널을 닫는다
+    assert(app.includes("panelId === 'rulesTab'"), '규칙 탭 API 설정 처리 없음');
+    assert(/\.rules-list li \{[^}]*display: flex/.test(css), '규칙 목록 레이아웃 없음');
+    assert(/\.rule-text \{[^}]*word-break: break-word/.test(css), '규칙 문구 줄바꿈 없음');
   });
 
   console.log('\n' + passed + '/' + passed + ' tests passed');

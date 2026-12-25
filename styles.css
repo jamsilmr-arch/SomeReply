@@ -118,9 +118,14 @@ pre {
 .actions .primary-btn, .actions .ghost-btn { min-width: 0; }
 .reply-head .reply-tone { white-space: nowrap; }
 
-/* v2: 탭 4개가 좁은 폰 폭에서도 넘치지 않게 */
+/* v7: 탭 5개가 좁은 폰 폭에서도 넘치지 않게 라벨 길이에 비례해 폭을 나눈다 */
 .tabs { gap: 4px; padding: 5px; }
-.tab { padding: 11px 2px; font-size: 13px; letter-spacing: -0.3px; }
+.tab { padding: 11px 2px; font-size: 12px; letter-spacing: -0.5px; }
+.tab:nth-child(1) { flex: 0.7; }
+.tab:nth-child(2) { flex: 1.1; }
+.tab:nth-child(3) { flex: 1.1; }
+.tab:nth-child(4) { flex: 1.35; }
+.tab:nth-child(5) { flex: 0.7; }
 .signal-list { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; font-size: 15px; }
 .signal-list li { margin-bottom: 5px; word-break: break-word; }
 
@@ -155,3 +160,17 @@ pre {
 .visit-card .reply-head { align-items: flex-start; }
 select { appearance: auto; max-width: 100%; }
 input[type="date"] { max-width: 100%; }
+
+/* v7: 규칙 탭 (읽기 전용 목록) */
+.rules-source { margin: 0 0 6px; }
+.rules-list { list-style: none; margin: 0; padding: 0; }
+.rules-list li {
+  display: flex; gap: 10px; padding: 11px 0;
+  border-bottom: 1px solid #26262f;
+}
+.rules-list li:last-child { border-bottom: 0; padding-bottom: 2px; }
+.rule-num {
+  flex: 0 0 24px; color: #ff5a6e; font-weight: 700;
+  font-size: 15px; line-height: 1.55; text-align: right;
+}
+.rule-text { font-size: 15px; line-height: 1.55; word-break: break-word; min-width: 0; }

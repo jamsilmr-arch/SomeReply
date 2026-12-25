@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = 'v6';
+  var VERSION = 'v7';
 
   // 기본 모델 (2026-12 검색 확인, 설정 화면에서 편집 가능)
   var DEFAULT_MODELS = {
